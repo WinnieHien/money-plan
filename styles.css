@@ -59,3 +59,6 @@ button.tagbtn{border:0;cursor:pointer;margin:0 10px 0 0;font:inherit;font-size:1
 
 .namebtn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:text;text-align:left}
 .namebtn:hover{text-decoration:underline dotted}
+
+button.tilebtn{display:block;width:100%;text-align:left;border:0;font:inherit;color:inherit;cursor:pointer}
+button.tilebtn:hover{filter:brightness(.97)}

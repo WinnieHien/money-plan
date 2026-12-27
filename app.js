@@ -88,6 +88,44 @@
       '<div class="lbl">Each line is a monthly amount. ' + money(r.total) + ' \u00f7 ' + money(g) + ' = ' + s.retPct + '%. Equity is left out of pay, and the 401k you type must be named \u201c401k\u201d to count.</div></div></details>';
   }
 
+  function tileBtn(key, label, big, small) {
+    return '<button type="button" class="tile tilebtn" data-a="tile" data-k="' + key + '" aria-expanded="' + (U.tile === key) + '"' + (U.tile === key ? ' style="outline:2px solid #2563eb"' : '') + '><span class="lbl" style="display:block">' + label + '</span><span style="display:block;font-weight:600">' + big + '</span>' + (small ? '<span class="lbl" style="display:block">' + esc(small) + '</span>' : '') + '</button>';
+  }
+  function drow(l, v, o) {
+    o = o || {};
+    return '<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;' + (o.total ? 'border-top:1px solid #cfc8bd;margin-top:4px;font-weight:600;' : '') + (o.sub ? 'color:var(--muted);font-size:13px;' : '') + '"><span>' + esc(l) + '</span><span>' + v + '</span></div>';
+  }
+  function dhead(t) { return '<div style="font-weight:600;font-size:14px;margin:12px 0 2px">' + esc(t) + '</div>'; }
+  function tileDetail(c) {
+    var k = U.tile, h = '';
+    if (!k) return '';
+    if (k === 'in') {
+      M.PEOPLE.forEach(function (o) { h += drow(o + ' take-home from paychecks', money(c.ppl[o].take)); });
+      var q = c.ppl.Both;
+      if (q.eqYear > 0) {
+        h += drow('Equity, spread evenly', money(c.eqMonth));
+        h += drow('From ' + money(q.eqYear / 12) + ' a month of equity, after ' + money((q.eqYear - q.eqNet) / 12) + ' set aside for tax', '', { sub: true });
+      }
+      if (c.reimb > 0) h += drow('Dependent care FSA paid back to you', money(c.reimb));
+      h += drow('Money in each month', money(c.moneyIn), { total: true });
+    } else if (k === 'bills') {
+      ['Home', 'Kids', 'Subscriptions and phone', 'Everyday'].forEach(function (g) {
+        var items = D.bills.filter(function (b) { return b.g === g && b.amt > 0; });
+        if (!items.length) return;
+        h += dhead(g) + items.map(function (b) { return drow(b.n || 'New line', money(b.amt) + (b.fixed ? ' <span style="color:var(--muted)">fixed</span>' : '')); }).join('') + drow('Total ' + g, money(M.sum(items, function (b) { return b.amt; })), { total: true });
+      });
+      h += drow('All bills each month', money(c.bills), { total: true });
+    } else if (k === 'deds') {
+      [['pre', 'Before tax'], ['post', 'After tax']].forEach(function (g) {
+        var items = D.deds.filter(function (x) { return x.tax === g[0] && x.amt > 0; });
+        if (!items.length) return;
+        h += dhead(g[1]) + items.map(function (x) { return drow(x.n + ' (' + x.owner + ')', money(x.amt)); }).join('') + drow('Total ' + g[1].toLowerCase(), money(M.sum(items, function (x) { return x.amt; })), { total: true });
+      });
+      h += drow('All taken from paychecks each month', money(c.dedTotal), { total: true });
+    }
+    return '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px">' + h + '</div>';
+  }
+
   function budget() {
     var s = M.summary(D), c = s.calc, mark = U.markFixed;
     var billsCtrl = M.sum(D.bills.filter(function (b) { return !b.fixed; }), function (b) { return b.amt; });
@@ -95,10 +133,10 @@
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
       '<div><div class="lbl">Left to put to work</div><div style="font-size:28px;font-weight:700" class="' + (c.pool >= 0 ? 'good' : 'warn') + '">' + money(c.pool) + '</div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;flex:1;min-width:300px;max-width:560px">' +
-      '<div class="tile"><div class="lbl">Money in</div><div style="font-weight:600">' + money(c.moneyIn) + '</div>' + (c.reimb > 0 ? '<div class="lbl">includes ' + money(c.reimb) + ' FSA reimbursed</div>' : '') + '</div>' +
-      '<div class="tile"><div class="lbl">Bills</div><div style="font-weight:600">' + money(c.bills) + '</div><div class="lbl">' + money(billsCtrl) + ' in your control</div></div>' +
-      '<div class="tile"><div class="lbl">From paychecks</div><div style="font-weight:600">' + money(c.dedTotal) + '</div><div class="lbl">' + money(dedsCtrl) + ' in your control</div></div></div>' +
-      btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' +
+      tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') +
+      tileBtn('bills', 'Bills', money(c.bills), money(billsCtrl) + ' in your control') +
+      tileBtn('deds', 'From paychecks', money(c.dedTotal), money(dedsCtrl) + ' in your control') + '</div>' +
+      btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' + tileDetail(c) +
       '<div class="lbl" style="margin-top:8px">' + (mark ? 'Tick what you cannot change. Those go grey so you can focus on what is still yours to decide.' : 'Grey numbers are marked fixed. Use Mark as fixed to change which ones.') + '</div></div>';
 
     var billHtml = '<h2>Bills</h2>';
@@ -379,6 +417,7 @@
     goto: function (k) { U.tab = k; render(); window.scrollTo(0, 0); },
     who: function (k) { U.who = k; render(); },
     dedwho: function (k) { U.dedWho = k; render(); },
+    tile: function (k) { U.tile = U.tile === k ? null : k; render(); },
     mark: function () { U.markFixed = !U.markFixed; render(); },
     addded: function (k) { nid += 1; U.editing = 'x' + Date.now().toString(36) + nid; D.deds.push({ id: U.editing, n: '', owner: U.dedWho === 'Both' ? 'Winnie' : U.dedWho, tax: k, amt: 0, fixed: false, kind: 'cost', custom: true }); changed(); focusName(U.editing); },
     addbill: function (k) { nid += 1; U.editing = 'x' + Date.now().toString(36) + nid; D.bills.push({ id: U.editing, g: k, n: '', amt: 0, fixed: false, custom: true }); changed(); focusName(U.editing); },
