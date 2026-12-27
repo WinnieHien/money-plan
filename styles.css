@@ -51,3 +51,6 @@ input[type=range]{flex:1;min-width:120px;accent-color:#2563eb}
 .bgroup:hover .addlink,.addlink:focus-visible{opacity:1}
 .addlink:hover{color:var(--ink);text-decoration:underline}
 @media (hover:none){.addlink{opacity:.8}}
+
+.nameline{min-width:0;border:0;border-bottom:1px dotted var(--muted);background:transparent;padding:6px 0;font:inherit;color:var(--ink);border-radius:0;text-align:left}
+.nameline:focus{outline:none;border-bottom-style:solid}

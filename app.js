@@ -93,8 +93,8 @@
       items.forEach(function (b) {
         var box = mark ? '<input type="checkbox" data-a="billfixed" data-k="' + b.id + '" aria-label="Mark ' + esc(b.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (b.fixed ? ' checked' : '') + '>' : '';
         if (b.custom) {
-          billHtml += '<div class="row2">' + box + '<input id="billname-' + b.id + '" type="text" class="in2" data-a="billname" data-k="' + b.id + '" placeholder="Name this line" aria-label="Name of this bill" value="' + esc(b.n) + '" style="flex:1;width:auto;min-width:80px;text-align:left">' +
-            numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed, label: 'Amount per month' }) + '<button class="btn sm" data-a="rmbill" data-k="' + b.id + '" aria-label="Remove this line" style="padding:2px 10px">&times;</button></div>';
+          billHtml += '<div class="row2">' + box + '<input id="billname-' + b.id + '" type="text" class="nameline" data-a="billname" data-k="' + b.id + '" placeholder="Name this line" aria-label="Name of this bill" value="' + esc(b.n) + '" style="flex:1">' +
+            numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed, label: 'Amount per month' }) + '</div>';
         } else {
           billHtml += '<div class="row2">' + box + '<label for="bill-' + b.id + '" style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '">' + esc(b.n) + '</label>' + numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed }) + '</div>';
         }
