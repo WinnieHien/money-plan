@@ -13,6 +13,7 @@
     d.bills = M.migrateBills(d.bills);
     if (d.iraYearly == null) d.iraYearly = b.iraYearly;
     if (d.fundSaved == null) d.fundSaved = 0;
+    d.dedBasis = Object.assign({ Winnie: 'month', Andrew: 'month' }, d.dedBasis || {});
     if (d.eqRate == null) d.eqRate = 35;
     var oldTax = d.tax;
     d.tax = Object.assign(M.blankTax(), oldTax || {});
@@ -32,7 +33,7 @@
   var U = { tab: 'home', who: 'Both', dedWho: 'Both', markFixed: false, label: '', msg: '', confirmDel: null, activeId: null, cmp: {}, editing: null };
   var nid = 0;
 
-  function snapOf() { return M.clone({ bills: D.bills, deds: D.deds, pp: D.pp, eqRate: D.eqRate, tax: D.tax, plan: D.plan, iraYearly: D.iraYearly, fundSaved: D.fundSaved }); }
+  function snapOf() { return M.clone({ bills: D.bills, deds: D.deds, pp: D.pp, eqRate: D.eqRate, tax: D.tax, dedBasis: D.dedBasis, plan: D.plan, iraYearly: D.iraYearly, fundSaved: D.fundSaved }); }
   function fullOf(snap) { var d = M.clone(snap); d.sample = false; return normalize(d); }
   function when(t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
@@ -109,11 +110,12 @@
     });
 
     var dw = U.dedWho;
-    var dedHtml = '<h2>Taken from your paycheck</h2><div class="lbl">These come out before take-home lands, so they change take-home. They are not subtracted again after bills.</div><div class="lbl" style="margin-top:4px"><strong>Enter each amount per month.</strong> If your stub shows a per-paycheck amount, multiply it by the number of paychecks in a month: 2 if paid twice a month, 26 ÷ 12 (about 2.17) every two weeks, 52 ÷ 12 (about 4.33) every week. The paycheck amount appears beside each line.</div>' +
-      '<div role="group" aria-label="Whose deductions" style="display:flex;gap:6px;margin:10px 0 0">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('dedwho', n, { k: n, sm: true, pressed: dw === n }); }).join('') + '</div>';
+    var dedHtml = '<h2>Taken from your paycheck</h2><div class="lbl">These come out before take-home lands, so they change take-home. They are not subtracted again after bills.</div><div class="lbl" style="margin-top:4px">Type amounts the way you read them: per month, or per paycheck as on a paystub. Choose below for each of you. Totals are always shown per month.</div>' +
+      '<div role="group" aria-label="Whose deductions" style="display:flex;gap:6px;margin:10px 0 0">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('dedwho', n, { k: n, sm: true, pressed: dw === n }); }).join('') + '</div>' +
+      ['Winnie', 'Andrew'].filter(function (n) { return dw === 'Both' || dw === n; }).map(function (n) { return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px"><span class="lbl">' + n + ' types amounts</span>' + btn('dedbasis', 'per month', { k: n + '|month', sm: true, pressed: !onCheck(n) }) + btn('dedbasis', 'per paycheck', { k: n + '|check', sm: true, pressed: onCheck(n) }) + '</div>'; }).join('') + '';
     [['pre', 'Pre-tax deductions'], ['post', 'After-tax deductions']].forEach(function (g) {
       var items = D.deds.filter(function (d) { return d.tax === g[0] && (dw === 'Both' || d.owner === dw); });
-      dedHtml += '<div class="bgroup"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + g[1] + '</span><span>' + money(M.sum(items, function (d) { return d.amt; })) + '</span></div>';
+      dedHtml += '<div class="bgroup"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + g[1] + '</span><span>' + money(M.sum(items, function (d) { return d.amt; })) + ' a month</span></div>';
       items.forEach(function (d) {
         var box = mark ? '<input type="checkbox" data-a="dedfixed" data-k="' + d.id + '" aria-label="Mark ' + esc(d.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (d.fixed ? ' checked' : '') + '>' : '';
         if (d.custom) {
@@ -122,11 +124,11 @@
           dedHtml += '<div class="row2">' + box + (editD
             ? '<input id="dedname-' + d.id + '" type="text" class="nameline" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1">' + ownTag
             : '<span style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '"><button class="namebtn" data-a="editname" data-k="' + d.id + '" title="Click to rename">' + esc(d.n) + '</button>' + (ownTag ? ' ' + ownTag : '') + perCheckNote(d) + '</span>') +
-            numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '</div>';
+            numIn('ded-' + d.id, 'ded', dedShown(d), { k: d.id, fixed: d.fixed, label: onCheck(d.owner) ? 'Amount per paycheck' : 'Amount per month' }) + '</div>';
         } else {
           var note = d.kind === 'saving' ? 'saving' : '';
           var tag = dw === 'Both' ? ' <span class="tag ' + d.owner.toLowerCase() + '">' + esc(d.owner) + '</span>' : '';
-          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + tag + (note ? ' <span class="lbl">' + note + '</span>' : '') + perCheckNote(d) + '</label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
+          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + tag + (note ? ' <span class="lbl">' + note + '</span>' : '') + perCheckNote(d) + '</label>' + numIn('ded-' + d.id, 'ded', dedShown(d), { k: d.id, fixed: d.fixed }) + '</div>';
         }
       });
       dedHtml += '<button class="addlink" data-a="addded" data-k="' + g[0] + '" aria-label="Add a line to ' + g[1].toLowerCase() + '">+ Add a line</button></div>';
@@ -146,11 +148,15 @@
     var tax = fed + soc + med + st;
     return { g: g, pre: pre, post: post, fed: fed, soc: soc, med: med, st: st, tax: tax, take: g - pre - post - tax };
   }
+  // Deduction amounts are stored per month. A person can type them as they appear on a paystub (per paycheck) instead.
+  function freqOf(owner) { return (D.pp[owner] && D.pp[owner].freq) || 24; }
+  function onCheck(owner) { return D.dedBasis[owner] === 'check'; }
+  function dedShown(d) { return onCheck(d.owner) ? Math.round(d.amt * 12 / freqOf(d.owner) * 100) / 100 : d.amt; }
   // What a monthly Budget amount is on one paycheck of the owner's schedule, so it can be matched to a paystub.
   function perCheckNote(d) {
-    var fr = (D.pp[d.owner] && D.pp[d.owner].freq) || 24;
+    var fr = freqOf(d.owner);
     if (!d.amt || fr === 12) return '';
-    return ' <span class="lbl">' + money(d.amt * 12 / fr) + ' a paycheck</span>';
+    return ' <span class="lbl">' + (onCheck(d.owner) ? money(d.amt) + ' a month' : money(d.amt * 12 / fr) + ' a paycheck') + '</span>';
   }
   function filingFor(k) {
     var st = D.tax.status;
@@ -394,7 +400,15 @@
     bill: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.amt = num(el.value); }); changed(); },
     editname: function (k) { U.editing = k; render(); var el = document.getElementById('billname-' + k) || document.getElementById('dedname-' + k); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
     billname: function (k, el) { U.editing = k; D.bills.forEach(function (b) { if (b.id === k) b.n = el.value; }); changed(); },
-    ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = num(el.value); }); changed(); },
+    ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = onCheck(d.owner) ? num(el.value) * freqOf(d.owner) / 12 : num(el.value); }); changed(); },
+    dedbasis: function (k) {
+      var p = k.split('|'), who = p[0], to = p[1];
+      if (D.dedBasis[who] === to) return;
+      var fr = freqOf(who);
+      // The numbers you typed stay put; only what they mean changes.
+      D.deds.forEach(function (d) { if (d.owner === who) d.amt = to === 'check' ? d.amt * fr / 12 : d.amt * 12 / fr; });
+      D.dedBasis[who] = to; changed();
+    },
     dedname: function (k, el) { U.editing = k; D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
     gross: function (k, el) { D.pp[k].gross = num(el.value); changed(); },
     net: function (k, el) { D.pp[k].net = el.value.trim() === '' ? '' : num(el.value); changed(); },
@@ -413,7 +427,11 @@
     taxstatename: function (k, el) { D.tax.stateName = el.value === 'MA' ? 'MA' : 'other'; changed(); },
     taxkids: function (k, el) { D.tax.kids = Math.min(10, Math.floor(num(el.value))); changed(); },
     taxstate: function (k, el) { D.tax.state = Math.min(20, num(el.value)); changed(); },
-    freq: function (k, el) { D.pp[k].freq = Number(el.value) || 24; changed(); },
+    freq: function (k, el) {
+      var was = freqOf(k), now = Number(el.value) || 24;
+      if (onCheck(k)) D.deds.forEach(function (d) { if (d.owner === k) d.amt = d.amt * now / was; }); // keep the stub amounts as typed
+      D.pp[k].freq = now; changed();
+    },
     cmp: function (k, el) { U.cmp[k] = el.checked; render(); },
     import: function (k, el) {
       var f = el.files && el.files[0]; if (!f) return;
