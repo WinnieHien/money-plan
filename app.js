@@ -61,7 +61,7 @@
     var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly) and ' + money(c.bills) + ' is spoken for by bills.';
     var retOk = s.retPct >= M.RET_TARGET * 100;
     var checks = [
-      { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.' },
+      { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.', more: retHow(s) },
       s.bufGap <= 0 ? { t: 'Emergency fund', ok: true, head: 'Fully funded', sub: 'Six months of bills are set aside.' }
         : { t: 'Emergency fund', ok: false, head: s.monthsCovered.toFixed(1) + ' of 6 months', sub: s.buffer > 0 ? 'Full in about ' + s.monthsToFull + ' months at ' + money(s.buffer) + ' a month of core savings.' : 'Add to Core savings in Plan to fill it.' },
       D.plan[3] > 0 ? { t: 'Taxes', ok: true, head: 'Covered', sub: money(D.plan[3]) + ' a month set aside.' } : { t: 'Taxes', ok: false, head: 'Nothing set aside', sub: 'Add some in Plan so April holds no surprise.' }
@@ -71,11 +71,21 @@
     var note = s.gap === 0 ? ['Every dollar has a job', 'good'] : s.gap > 0 ? [money(s.gap) + ' has no job yet', ''] : [money(-s.gap) + ' more than you have', 'warn'];
     return '<div class="card" style="padding:24px 26px"><div class="lbl">Each month</div><h1 class="say">' + esc(head) + '</h1><div style="font-size:15px;color:var(--muted)">' + esc(sub) + '</div></div>' +
       '<div class="grid3" style="margin-bottom:12px">' + checks.map(function (k) {
-        return '<div class="card" style="margin:0"><div style="font-size:13px;font-weight:600" class="' + (k.ok ? 'good' : 'warn') + '">' + k.t + '</div><div style="font-size:17px;font-weight:600;margin-top:4px">' + esc(k.head) + '</div><div class="lbl">' + esc(k.sub) + '</div></div>';
+        return '<div class="card" style="margin:0"><div style="font-size:13px;font-weight:600" class="' + (k.ok ? 'good' : 'warn') + '">' + k.t + '</div><div style="font-size:17px;font-weight:600;margin-top:4px">' + esc(k.head) + '</div><div class="lbl">' + esc(k.sub) + '</div>' + (k.more || '') + '</div>';
       }).join('') + '</div>' +
       '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:10px">Your plan for the ' + money(c.pool) + '</div>' + bar(segs) +
       '<div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px">' + M.CATS.map(function (k, i) { return '<span><span class="sw" style="background:' + k.c + '"></span>' + k.n + ' ' + money(s.cat[i]) + ' (' + pct(s.cat[i], c.pool) + ')</span>'; }).join('') + '</div>' +
       '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px"><div style="font-size:14px;font-weight:600" class="' + note[1] + '">' + esc(note[0]) + '</div>' + btn('goto', 'Adjust the plan', { k: 'plan' }) + '</div></div>';
+  }
+
+  function retHow(s) {
+    var r = s.retParts, g = r.gross;
+    function row(l, v) { return '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(l) + '</span><span>' + money(v) + ' <span style="color:var(--muted)">(' + (g ? (v / g * 100).toFixed(1) : '0') + '%)</span></span></div>'; }
+    return '<details style="margin-top:8px;font-size:13px"><summary style="cursor:pointer;font-weight:600">How we got this</summary><div style="margin-top:6px;display:grid;gap:3px">' +
+      row('Winnie 401k from paycheck', r.k401.Winnie) + row('Andrew 401k from paycheck', r.k401.Andrew) + row('Employer match (yearly total \u00f7 12)', r.match) + row('IRA from your Plan', r.ira) +
+      '<div style="display:flex;justify-content:space-between;border-top:1px solid #e3ddd2;padding-top:3px;font-weight:600"><span>Saved for retirement</span><span>' + money(r.total) + '</span></div>' +
+      '<div style="display:flex;justify-content:space-between"><span>Gross pay (both, before equity)</span><span>' + money(g) + '</span></div>' +
+      '<div class="lbl">Each line is a monthly amount. ' + money(r.total) + ' \u00f7 ' + money(g) + ' = ' + s.retPct + '%. Equity is left out of pay, and the 401k you type must be named \u201c401k\u201d to count.</div></div></details>';
   }
 
   function budget() {

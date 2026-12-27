@@ -181,12 +181,16 @@
     var c = calc(d), m = metaFor(d), cat = [0, 0, 0];
     d.plan.forEach(function (v, i) { cat[m[i].cat] += v; });
     var used = sum(d.plan);
-    var retire = sum(d.deds.filter(function (x) { return x.n === '401k'; }), function (x) { return x.amt; }) + c.ppl.Both.match / 12 + d.plan[0];
+    var k401 = {};
+    PEOPLE.forEach(function (o) { k401[o] = sum(d.deds.filter(function (x) { return x.n === '401k' && x.owner === o; }), function (x) { return x.amt; }); });
+    var match = c.ppl.Both.match / 12, ira = d.plan[0];
+    var retire = k401.Winnie + k401.Andrew + match + ira;
     var gross = c.ppl.Both.gross;
+    var retParts = { k401: k401, match: match, ira: ira, total: retire, gross: gross, grossBy: { Winnie: c.ppl.Winnie.gross, Andrew: c.ppl.Andrew.gross } };
     var retPct = gross > 0 ? Math.round(retire / gross * 100) : 0;
     var bufGap = 6 * c.bills - d.fundSaved;
     var buffer = d.plan[2];
-    return { calc: c, cat: cat, used: used, gap: Math.round(c.pool - used), retPct: retPct, bufGap: bufGap, buffer: buffer,
+    return { calc: c, cat: cat, used: used, gap: Math.round(c.pool - used), retPct: retPct, retParts: retParts, bufGap: bufGap, buffer: buffer,
       monthsCovered: c.bills > 0 ? d.fundSaved / c.bills : 0,
       monthsToFull: bufGap <= 0 ? 0 : (buffer > 0 ? Math.ceil(bufGap / buffer) : null) };
   }
