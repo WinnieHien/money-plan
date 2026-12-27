@@ -157,9 +157,10 @@
         '<label for="freq-' + k + '">Paid</label><select id="freq-' + k + '" class="in" data-a="freq" data-k="' + k + '">' + [['52', 'Every week'], ['26', 'Every two weeks'], ['24', 'Twice a month'], ['12', 'Monthly']].map(function (o) { return '<option value="' + o[0] + '"' + (String(pp.freq) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label for="match-' + k + '">Employer 401k match per year</label>' + numIn('match-' + k, 'match', pp.match, { cls: 'in', k: k, step: 100 }) + '</div>' +
         '<div style="margin-top:12px;padding-top:8px;border-top:1px solid #e0dad0;font-size:14px;display:grid;gap:4px">' +
+        '<div class="lbl" style="font-size:12px">Each paycheck (' + ({ 52: 'every week', 26: 'every two weeks', 24: 'twice a month', 12: 'monthly' }[pp.freq] || 'per paycheck') + '). Budget shows monthly amounts, so these are ' + (pp.freq === 12 ? 'the same' : 'smaller') + '.</div>' +
         '<div style="display:flex;justify-content:space-between"><span>Gross pay</span><span>' + money(pp.gross) + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between"><span>Pre-tax deductions <span class="lbl">from Budget</span></span><span>- ' + money(r.pre * f) + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between"><span>After-tax deductions <span class="lbl">from Budget</span></span><span>- ' + money(r.post * f) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>Pre-tax deductions <span class="lbl">' + money(r.pre) + ' a month in Budget</span></span><span>- ' + money(r.pre * f) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>After-tax deductions <span class="lbl">' + money(r.post) + ' a month in Budget</span></span><span>- ' + money(r.post * f) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between"><span>Taxes <span class="lbl">estimate</span></span><span>- ' + money(r.estTax * f) + '</span></div>' +
         '<div class="lbl" style="font-size:12px;line-height:1.4">Federal ' + money(r.estParts.federal * f) + ', Social Security ' + money(r.estParts.social * f) + ', Medicare ' + money(r.estParts.medicare * f) + (r.estParts.state ? ', state ' + money(r.estParts.state * f) : '') + '</div>' +
         '<div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #e0dad0;padding-top:4px"><span>Estimated take-home</span><span>' + money(est) + '</span></div></div>' +
