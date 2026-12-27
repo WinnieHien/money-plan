@@ -134,11 +134,6 @@
       v.planItems.forEach(function (x) { h += drow(x.n + ', from your Plan', money(x.amt)); });
       if (!v.planItems.length) h += drow('Nothing yet. Add some in Plan.', '');
       h += drow('Saved and invested each month', money(v.total), { total: true });
-      if (v.postItems.length) {
-        h += dhead('Not counted: comes back through equity');
-        v.postItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + '), per month from paycheck', money(x.amt)); });
-        h += drow('It returns as equity, which is already in Money in and planned in the lines above.', '', { sub: true });
-      }
       if (v.pre > 0) {
         h += dhead('Also saved before tax (not in the total)');
         v.preItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + ')', money(x.amt)); });
