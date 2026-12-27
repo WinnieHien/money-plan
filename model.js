@@ -122,7 +122,7 @@
   // Everything the person types. All zeros: the structure of the sheet with none of the numbers.
   function blankData() {
     return { bills: blankBills(), deds: blankDeds(), pp: { Winnie: blankPerson(), Andrew: blankPerson() },
-      eqRate: 35, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 15000, fundSaved: 0, tax: blankTax(), dedBasis: { Winnie: 'month', Andrew: 'month' }, sample: false };
+      eqRate: 22, eqV: 2, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 15000, fundSaved: 0, tax: blankTax(), dedBasis: { Winnie: 'month', Andrew: 'month' }, sample: false };
   }
 
   // Made-up numbers so a first visit shows how the app works.

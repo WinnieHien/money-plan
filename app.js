@@ -14,7 +14,8 @@
     if (d.iraYearly == null) d.iraYearly = b.iraYearly;
     if (d.fundSaved == null) d.fundSaved = 0;
     d.dedBasis = Object.assign({ Winnie: 'month', Andrew: 'month' }, d.dedBasis || {});
-    if (d.eqRate == null) d.eqRate = 35;
+    if (d.eqRate == null) d.eqRate = 22;
+    if (!d.eqV) { if (d.eqRate === 35) d.eqRate = 22; d.eqV = 2; } // 35 was the old starting guess; 22 is what you actually set aside
     var oldTax = d.tax;
     d.tax = Object.assign(M.blankTax(), oldTax || {});
     if (oldTax && !oldTax.v) { d.tax.status = 'split'; d.tax.v = 2; }
@@ -235,6 +236,7 @@
       }).join('') + '</div>';
     });
     h += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px;font-size:15px"><label for="eqrate" style="width:150px">Set aside for tax</label><input id="eqrate" type="range" min="20" max="50" step="1" value="' + D.eqRate + '" data-a="eqrate" style="flex:1"><span style="width:50px;text-align:right;font-weight:600">' + D.eqRate + '%</span></div>' +
+      '<div class="lbl" style="margin-top:4px">22% is the flat federal rate normally withheld on equity. It does not cover Massachusetts (5%) or Medicare (1.45%), and your real bracket can be higher, so equity can leave a balance in April. Will I Owe can check that.</div>' +
       '<div aria-live="polite" class="tile" style="margin-top:12px;font-size:14px">' + (p.eqYear ? 'Equity this year ' + money(p.eqYear) + '. After a ' + D.eqRate + '% tax set-aside, ' + money(eqNet) + ' is yours to plan with, about ' + money(eqNet / 12) + ' a month. Your biggest month brings in ' + money(maxEq * c.keep) + '.' : 'No equity entered for this person yet.') + '</div></div>';
     return h;
   }
@@ -414,7 +416,7 @@
     net: function (k, el) { D.pp[k].net = el.value.trim() === '' ? '' : num(el.value); changed(); },
     match: function (k, el) { D.pp[k].match = num(el.value); changed(); },
     eq: function (k, el) { D.pp[k].eq[Number(el.dataset.i)] = num(el.value); changed(); },
-    eqrate: function (k, el) { D.eqRate = clamp(Number(el.value) || 35, 20, 50); changed(); },
+    eqrate: function (k, el) { D.eqRate = clamp(Number(el.value) || 22, 20, 50); changed(); },
     plan: function (k, el) { var i = Number(el.dataset.i); D.plan[i] = Math.min(M.metaFor(D)[i].max, num(el.value)); changed(); },
     ira: function (k, el) { D.iraYearly = num(el.value); D.plan[0] = Math.min(D.plan[0], M.metaFor(D)[0].max); changed(); },
     fund: function (k, el) { D.fundSaved = num(el.value); changed(); },
