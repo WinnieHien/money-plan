@@ -57,8 +57,8 @@
     if (c.ppl.Both.gross === 0) {
       return '<div class="card" style="padding:24px 26px"><h1 class="say">Start with what you earn, then what you owe.</h1><div class="lbl" style="font-size:15px">Add your pay and your bills and this page will tell you what is left to put to work each month.</div><div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">' + btn('goto', 'Add your paychecks', { k: 'income' }) + btn('goto', 'Add your bills', { k: 'budget' }) + '</div></div>';
     }
-    var head = c.pool >= 0 ? 'After bills, you have ' + money(c.pool) + ' a month to put to work.' : 'Your bills are ' + money(-c.pool) + ' a month more than you bring in.';
-    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly' + (c.reimb > 0 ? ', plus ' + money(c.reimb) + ' of FSA reimbursements' : '') + ') and ' + money(c.bills) + ' is spoken for by bills.';
+    var head = s.left >= 0 ? 'After bills and savings, you have ' + money(s.left) + ' a month to put to work.' : 'Your bills and savings are ' + money(-s.left) + ' a month more than you bring in.';
+    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly' + (c.reimb > 0 ? ', plus ' + money(c.reimb) + ' of FSA reimbursements' : '') + ') and ' + money(c.bills + s.saved) + ' is spoken for: ' + money(c.bills) + ' of bills and ' + money(s.saved) + ' saved and invested.';
     var retOk = s.retPct >= M.RET_TARGET * 100;
     var checks = [
       { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.', more: retHow(s) },
@@ -150,7 +150,7 @@
     var s = M.summary(D), c = s.calc, mark = U.markFixed;
     var billsCtrl = M.sum(D.bills.filter(function (b) { return !b.fixed; }), function (b) { return b.amt; });
     var dedsCtrl = M.sum(D.deds.filter(function (d) { return !d.fixed; }), function (d) { return d.amt; });
-    var sv = savParts(s), spoken = c.bills + sv.total, left = c.moneyIn - spoken;
+    var sv = savParts(s), spoken = c.bills + sv.total, left = s.left;
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
       '<div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;flex:1;min-width:300px">' +
       tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') + '<span class="op" aria-hidden="true">\u2212</span>' +
@@ -356,7 +356,7 @@
     });
     h += '</div>';
     var cols = [{ head: 'Current numbers', sub: 'as on screen now', m: M.metrics(D), cur: true }].concat(SC.filter(function (x) { return U.cmp[x.id]; }).map(function (x) { return { head: x.label, sub: when(x.ts), m: M.metrics(fullOf(x.snap)), cur: false }; }));
-    var rows = [['Money in', 'moneyIn', 'money'], ['Bills', 'bills', 'money'], ['Left to put to work', 'pool', 'money'], ['Investments', 'inv', 'money'], ['Savings', 'sav', 'money'], ['Expenses', 'exp', 'money'], ['No job yet', 'gap', 'money'], ['Retirement saving, share of pay', 'ret', 'pct'], ['Emergency fund full in', 'months', 'text']];
+    var rows = [['Money in', 'moneyIn', 'money'], ['Bills', 'bills', 'money'], ['Left to put to work', 'left', 'money'], ['Investments', 'inv', 'money'], ['Savings', 'sav', 'money'], ['Expenses', 'exp', 'money'], ['No job yet', 'gap', 'money'], ['Retirement saving, share of pay', 'ret', 'pct'], ['Emergency fund full in', 'months', 'text']];
     var cells = '<div></div>' + cols.map(function (cl) { return '<div style="font-weight:700;background:var(--tile)">' + esc(cl.head) + '<div class="lbl" style="font-weight:400;font-size:12px">' + esc(cl.sub) + '</div></div>'; }).join('');
     rows.forEach(function (r) {
       cells += '<div style="font-weight:600">' + r[0] + '</div>';
@@ -366,9 +366,9 @@
         if (!cl.cur && r[2] !== 'text') {
           var d = v - cur;
           sub = d === 0 ? 'Same as current' : (d > 0 ? '+' : '-') + (r[2] === 'pct' ? Math.abs(d) + ' pts' : money(Math.abs(d))) + ' vs current';
-          if (r[1] === 'pool' && d !== 0) col = d > 0 ? 'var(--good)' : 'var(--warn)';
+          if (r[1] === 'left' && d !== 0) col = d > 0 ? 'var(--good)' : 'var(--warn)';
         }
-        cells += '<div style="font-weight:' + (r[1] === 'pool' ? 700 : 400) + ';' + (cl.cur ? 'background:var(--bg)' : '') + '">' + esc(text) + '<div style="font-size:12px;font-weight:400;color:' + col + '">' + esc(sub) + '</div></div>';
+        cells += '<div style="font-weight:' + (r[1] === 'left' ? 700 : 400) + ';' + (cl.cur ? 'background:var(--bg)' : '') + '">' + esc(text) + '<div style="font-size:12px;font-weight:400;color:' + col + '">' + esc(sub) + '</div></div>';
       });
     });
     h += '<div class="card" style="overflow-x:auto"><div style="font-size:15px;font-weight:600">Compare</div><div class="lbl" style="margin:2px 0 8px">' + (cols.length > 1 ? 'Your current numbers on the left, then each ticked scenario with how it differs.' : 'Tick one or more saved scenarios to compare them with your current numbers.') + '</div><div class="cmp" style="grid-template-columns:190px repeat(' + cols.length + ',minmax(130px,1fr))">' + cells + '</div></div>';
