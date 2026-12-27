@@ -10,6 +10,7 @@
   // Fill in anything an older saved copy might lack.
   function normalize(d) {
     var b = M.blankData();
+    d.bills = M.migrateBills(d.bills);
     if (d.iraYearly == null) d.iraYearly = b.iraYearly;
     if (d.fundSaved == null) d.fundSaved = 0;
     if (d.eqRate == null) d.eqRate = 35;
@@ -24,6 +25,7 @@
   }
   var D = normalize(S.loadData() || M.sampleData());
   var SC = S.loadScenarios();
+  SC.forEach(function (x) { if (x.snap && x.snap.bills) x.snap.bills = M.migrateBills(x.snap.bills); });
   var U = { tab: 'home', who: 'Both', dedWho: 'Both', markFixed: false, label: '', msg: '', confirmDel: null, activeId: null, cmp: {} };
   var nid = 0;
 
@@ -87,10 +89,16 @@
     var billHtml = '<h2>Bills</h2>';
     ['Home', 'Kids', 'Subscriptions and phone', 'Everyday'].forEach(function (g) {
       var items = D.bills.filter(function (b) { return b.g === g; });
-      billHtml += '<div style="display:flex;justify-content:space-between;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + esc(g) + '</span><span>' + money(M.sum(items, function (b) { return b.amt; })) + '</span></div>';
+      billHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + esc(g) + '</span><span style="display:flex;align-items:center;gap:8px">' + money(M.sum(items, function (b) { return b.amt; })) +
+        '<button class="btn sm" data-a="addbill" data-k="' + esc(g) + '" aria-label="Add a line to ' + esc(g) + '" style="padding:2px 12px;font-size:18px;line-height:1">+</button></span></div>';
       items.forEach(function (b) {
-        billHtml += '<div class="row2">' + (mark ? '<input type="checkbox" data-a="billfixed" data-k="' + b.id + '" aria-label="Mark ' + esc(b.n) + ' as fixed" style="width:20px;height:20px"' + (b.fixed ? ' checked' : '') + '>' : '') +
-          '<label for="bill-' + b.id + '" style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '">' + esc(b.n) + '</label>' + numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed }) + '</div>';
+        var box = mark ? '<input type="checkbox" data-a="billfixed" data-k="' + b.id + '" aria-label="Mark ' + esc(b.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (b.fixed ? ' checked' : '') + '>' : '';
+        if (b.custom) {
+          billHtml += '<div class="row2">' + box + '<input id="billname-' + b.id + '" type="text" class="in2" data-a="billname" data-k="' + b.id + '" placeholder="Name this line" aria-label="Name of this bill" value="' + esc(b.n) + '" style="flex:1;width:auto;min-width:80px;text-align:left">' +
+            numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed, label: 'Amount per month' }) + '<button class="btn sm" data-a="rmbill" data-k="' + b.id + '" aria-label="Remove this line" style="padding:2px 10px">&times;</button></div>';
+        } else {
+          billHtml += '<div class="row2">' + box + '<label for="bill-' + b.id + '" style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '">' + esc(b.n) + '</label>' + numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed }) + '</div>';
+        }
       });
     });
 
@@ -105,11 +113,12 @@
         var box = mark ? '<input type="checkbox" data-a="dedfixed" data-k="' + d.id + '" aria-label="Mark ' + esc(d.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (d.fixed ? ' checked' : '') + '>' : '';
         if (d.custom) {
           dedHtml += '<div class="row2">' + box + '<input id="dedname-' + d.id + '" type="text" class="in2" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1;width:auto;min-width:80px;text-align:left">' +
-            '<select class="in2" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck" style="width:92px">' + M.PEOPLE.map(function (n) { return '<option' + (d.owner === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
+            '<select class="in2 tagsel ' + d.owner.toLowerCase() + '" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck" style="width:92px">' + M.PEOPLE.map(function (n) { return '<option' + (d.owner === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
             numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '<button class="btn sm" data-a="rmded" data-k="' + d.id + '" aria-label="Remove this line" style="padding:2px 10px">&times;</button></div>';
         } else {
-          var note = [dw === 'Both' ? d.owner : '', d.kind === 'saving' ? 'saving' : ''].filter(Boolean).join(' · ');
-          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + ' <span class="lbl">' + esc(note) + '</span></label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
+          var note = d.kind === 'saving' ? 'saving' : '';
+          var tag = dw === 'Both' ? ' <span class="tag ' + d.owner.toLowerCase() + '">' + esc(d.owner) + '</span>' : '';
+          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + tag + (note ? ' <span class="lbl">' + note + '</span>' : '') + '</label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
         }
       });
     });
@@ -256,6 +265,7 @@
   }
 
   /* ---------- drawing, keeping the cursor where it was ---------- */
+  var restoring = false;
   function render() {
     var ae = document.activeElement, keep = null;
     if (ae && ae.id && root.contains(ae)) keep = { id: ae.id, val: ae.value, type: ae.type, ss: ae.selectionStart, se: ae.selectionEnd };
@@ -265,7 +275,7 @@
     if (keep) {
       var el = document.getElementById(keep.id);
       if (el) {
-        el.focus();
+        restoring = true; el.focus(); restoring = false;
         if (keep.type === 'number' || keep.type === 'text') { el.value = keep.val; try { el.setSelectionRange(keep.ss, keep.se); } catch (e) { /* number inputs have no cursor */ } }
       }
     }
@@ -282,6 +292,8 @@
     dedwho: function (k) { U.dedWho = k; render(); },
     mark: function () { U.markFixed = !U.markFixed; render(); },
     addded: function (k) { nid += 1; D.deds.push({ id: 'x' + Date.now().toString(36) + nid, n: '', owner: U.dedWho === 'Both' ? 'Winnie' : U.dedWho, tax: k, amt: 0, fixed: false, kind: 'cost', custom: true }); changed(); },
+    addbill: function (k) { nid += 1; D.bills.push({ id: 'x' + Date.now().toString(36) + nid, g: k, n: '', amt: 0, fixed: false, custom: true }); changed(); },
+    rmbill: function (k) { D.bills = D.bills.filter(function (x) { return x.id !== k; }); changed(); },
     rmded: function (k) { D.deds = D.deds.filter(function (x) { return x.id !== k; }); changed(); },
     preset: function (k) { D.plan = M.presetVals(M.calc(D).pool, k, D); changed(); },
     fillbrok: function () { var s = M.summary(D); D.plan[1] = Math.min(M.metaFor(D)[1].max, D.plan[1] + Math.max(0, s.gap)); changed(); },
@@ -309,6 +321,7 @@
     },
     // typing
     bill: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.amt = num(el.value); }); changed(); },
+    billname: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.n = el.value; }); changed(); },
     ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = num(el.value); }); changed(); },
     dedname: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
     gross: function (k, el) { D.pp[k].gross = num(el.value); changed(); },
@@ -332,7 +345,7 @@
         var b = S.parseBackup(txt);
         if (!b) { U.msg = 'That file is not a backup from this app.'; render(); return; }
         D = normalize(b.data); var n = 0;
-        b.scenarios.forEach(function (x) { if (!SC.some(function (y) { return y.id === x.id; })) { SC.push(x); n++; } });
+        b.scenarios.forEach(function (x) { if (x.snap && x.snap.bills) x.snap.bills = M.migrateBills(x.snap.bills); if (!SC.some(function (y) { return y.id === x.id; })) { SC.push(x); n++; } });
         U.activeId = null; saveScen(); U.msg = 'Backup restored. ' + n + ' new scenario' + (n === 1 ? '' : 's') + ' added.'; changed();
       });
     }
@@ -342,9 +355,17 @@
     if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'file') return 'change';
     return 'input';
   }
+  function isAmount(el) { return el.tagName === 'INPUT' && el.type === 'text' && el.getAttribute('inputmode') === 'decimal'; }
+  // Clicking into an amount box selects what is in it, so typing replaces it instead of sitting behind a 0.
+  root.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (restoring || !isAmount(el)) return;
+    setTimeout(function () { if (document.activeElement === el) el.select(); }, 0);
+  });
   function handle(e) {
     var el = e.target.closest ? e.target.closest('[data-a]') : null;
     if (!el || e.type !== kindOf(el)) return;
+    if (e.type === 'input' && isAmount(el) && /^0+\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, '');
     var fn = H[el.dataset.a]; if (fn) fn(el.dataset.k, el);
   }
   ['click', 'input', 'change'].forEach(function (t) { root.addEventListener(t, handle); });

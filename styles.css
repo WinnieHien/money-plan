@@ -41,3 +41,8 @@ input[type=range]{flex:1;min-width:120px;accent-color:#2563eb}
 .eqgrid input{width:100%;padding:6px;border:1px solid #cfc8bd;border-radius:8px;text-align:right}
 @media (min-width:760px){.eqgrid{grid-template-columns:repeat(12,minmax(0,1fr))}}
 :focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:9px;margin-left:6px;vertical-align:1px}
+.tag.winnie,.tagsel.winnie{background:#fde7ef;color:#9b1c4b}
+.tag.andrew,.tagsel.andrew{background:#e3effd;color:#1b4f9c}
+.tagsel{text-align:left}

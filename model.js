@@ -32,11 +32,30 @@
 
   function blankBills() {
     return [
-      ['b1', 'Home', 'Rent'], ['b2', 'Home', 'Electricity and gas'], ['b3', 'Home', 'Heating oil'], ['b4', 'Home', 'Internet'], ['b5', 'Home', 'Water'],
-      ['b6', 'Kids', 'Daycare'], ['b7', 'Kids', 'Activities'],
+      ['b1', 'Home', 'Rent'], ['b2', 'Home', 'Utilities'],
+      ['b6', 'Kids', 'Daycare'],
       ['b8', 'Subscriptions and phone', 'Phone'], ['b9', 'Subscriptions and phone', 'Streaming and music'], ['b10', 'Subscriptions and phone', 'Gym'],
-      ['b11', 'Everyday', 'Groceries and household'], ['b12', 'Everyday', 'Cleaning'], ['b13', 'Everyday', 'Dining and fun']
-    ].map(function (a) { return { id: a[0], g: a[1], n: a[2], amt: 0, fixed: false }; });
+      ['b11', 'Everyday', 'Household budget']
+    ].map(function (a) { return { id: a[0], g: a[1], n: a[2], amt: 0, fixed: false, custom: false }; });
+  }
+
+  // Older saved copies split utilities into four lines, had an Activities line, and split the household budget in three.
+  // Fold them into the current lines so nothing is lost: utilities and household budget keep the combined total.
+  function migrateBills(bills) {
+    var by = {};
+    bills.forEach(function (b) { by[b.id] = b; });
+    var old = ['b3', 'b4', 'b5', 'b7', 'b12', 'b13'];
+    if (!old.some(function (id) { return by[id]; })) return bills;
+    var amt = function (id) { return by[id] ? by[id].amt : 0; };
+    var out = [];
+    bills.forEach(function (b) {
+      if (old.indexOf(b.id) >= 0) return;
+      var n = clone(b);
+      if (b.id === 'b2') { n.n = 'Utilities'; n.amt = amt('b2') + amt('b3') + amt('b4') + amt('b5'); n.fixed = false; }
+      if (b.id === 'b11') { n.n = 'Household budget'; n.amt = amt('b11') + amt('b12') + amt('b13'); }
+      out.push(n);
+    });
+    return out;
   }
   function blankDeds() {
     return [
@@ -57,7 +76,7 @@
   // Made-up numbers so a first visit shows how the app works.
   function sampleData() {
     var d = blankData();
-    var bills = { b1: [3200, true], b2: [118, false], b3: [215, false], b4: [70, true], b5: [45, true], b6: [2900, true], b7: [150, false], b8: [110, true], b9: [40, false], b10: [65, false], b11: [900, false], b12: [200, false], b13: [300, false] };
+    var bills = { b1: [3200, true], b2: [448, false], b6: [2900, true], b8: [110, true], b9: [40, false], b10: [65, false], b11: [1400, false] };
     d.bills.forEach(function (b) { b.amt = bills[b.id][0]; b.fixed = bills[b.id][1]; });
     var deds = { d1: [650, true], d2: [80, true], d3: [25, true], d4: [200, false], d5: [417, false], d6: [500, false], d7: [700, false], d8: [1100, false], d9: [60, true] };
     d.deds.forEach(function (x) { x.amt = deds[x.id][0]; x.fixed = deds[x.id][1]; });
@@ -128,6 +147,6 @@
 
   root.Model = { PEOPLE: PEOPLE, MONTHS: MONTHS, MONTH_NAMES: MONTH_NAMES, CATS: CATS, SHADES: SHADES, META: META, PRESETS: PRESETS, RET_TARGET: RET_TARGET,
     PLACEHOLDER_TAX: PLACEHOLDER_TAX, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
-    blankData: blankData, sampleData: sampleData, calc: calc, presetVals: presetVals, summary: summary, metrics: metrics };
+    blankData: blankData, migrateBills: migrateBills, sampleData: sampleData, calc: calc, presetVals: presetVals, summary: summary, metrics: metrics };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Model;
 })(typeof window !== 'undefined' ? window : globalThis);
