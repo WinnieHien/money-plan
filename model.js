@@ -22,7 +22,7 @@
   var SS_RATE = 0.062, SS_WAGE_BASE = 184500, MEDICARE_RATE = 0.0145, MEDICARE_EXTRA = 0.009, MEDICARE_EXTRA_FROM = 200000;
   // Massachusetts: flat 5% on income after personal exemptions, with a 4% surtax over about $1.1 million. Pre-tax 401k is NOT deducted for Massachusetts (health costs are). Exemptions are the 2025 amounts; the 2026 married figure is unchanged on the draft form.
   var MA = { rate: 0.05, exSingle: 4400, exJoint: 8800, exDep: 1000, ficaCap: 2000, surtaxRate: 0.04, surtaxFrom: 1107750 };
-  function blankTax() { return { status: 'mfj', kids: 0, stateName: 'MA', state: 0 }; }
+  function blankTax() { return { status: 'split', kids: 0, stateName: 'MA', state: 0, v: 2 }; }
 
   // Yearly taxes for each person. wages = pay after pre-tax deductions; ficaWages = pay after only the deductions that also skip Social Security and Medicare (health costs, not 401k).
   function estimateTaxes(d) {
@@ -42,8 +42,10 @@
         var joint = Tax.project({ year: yr, status: 'mfj', ytdWages: tot, curWages: 0, curFit: 0, ytdFit: 0, left: 0, freq: 'biweekly', kids: t.kids || 0 }).tax;
         fed = who.map(function (w) { return tot > 0 ? joint * w.wages / tot : joint / 2; });
       } else {
-        var big = who[0].wages >= who[1].wages ? 0 : 1;
-        fed = who.map(function (w, i) { return Tax.project({ year: yr, status: 'single', ytdWages: w.wages, curWages: 0, curFit: 0, ytdFit: 0, left: 0, freq: 'biweekly', kids: i === big ? (t.kids || 0) : 0 }).tax; });
+        // Each person is figured on their own pay. 'split' = Winnie on married-filing-jointly brackets, Andrew as single (how the two paychecks are withheld).
+        var sts = t.status === 'split' ? ['mfj', 'single'] : ['single', 'single'];
+        var kidsTo = t.status === 'split' ? 0 : (who[0].wages >= who[1].wages ? 0 : 1);
+        fed = who.map(function (w, i) { return Tax.project({ year: yr, status: sts[i], ytdWages: w.wages, curWages: 0, curFit: 0, ytdFit: 0, left: 0, freq: 'biweekly', kids: i === kidsTo ? (t.kids || 0) : 0 }).tax; });
       }
     }
     var parts = who.map(function (w, i) {
@@ -53,14 +55,14 @@
     });
     if (t.stateName === 'MA') {
       var fic = parts.map(function (p) { return Math.min(MA.ficaCap, p.social + p.medicare); });
-      var big2 = who[0].stateWages >= who[1].stateWages ? 0 : 1;
+      var big2 = t.status === 'split' ? 0 : (who[0].stateWages >= who[1].stateWages ? 0 : 1);
       var ma = function (wages, exemption, ficaDed) { var tx = Math.max(0, wages - exemption - ficaDed); return MA.rate * tx + MA.surtaxRate * Math.max(0, tx - MA.surtaxFrom); };
       if (t.status === 'mfj') {
         var tw = who[0].stateWages + who[1].stateWages;
         var jt = ma(tw, MA.exJoint + MA.exDep * (t.kids || 0), fic[0] + fic[1]);
         parts.forEach(function (p, i) { p.state = tw > 0 ? jt * who[i].stateWages / tw : jt / 2; });
       } else {
-        parts.forEach(function (p, i) { p.state = ma(who[i].stateWages, MA.exSingle + (i === big2 ? MA.exDep * (t.kids || 0) : 0), fic[i]); });
+        parts.forEach(function (p, i) { p.state = ma(who[i].stateWages, (t.status === 'split' && i === 0 ? MA.exJoint : MA.exSingle) + (i === big2 ? MA.exDep * (t.kids || 0) : 0), fic[i]); });
       }
     } else {
       parts.forEach(function (p, i) { p.state = (t.state || 0) / 100 * who[i].wages; });
@@ -133,7 +135,7 @@
     d.pp.Winnie.gross = 6250; d.pp.Winnie.match = 4000; d.pp.Winnie.eq = [0, 6000, 0, 0, 19700, 0, 0, 6000, 0, 0, 19700, 0];
     d.pp.Andrew.gross = 5000; d.pp.Andrew.match = 3000; d.pp.Andrew.eq = [0, 0, 5000, 0, 0, 0, 0, 5000, 0, 0, 0, 0];
     d.fundSaved = 31000;
-    d.tax = { status: 'mfj', kids: 1, stateName: 'MA', state: 0 };
+    d.tax = { status: 'split', kids: 1, stateName: 'MA', state: 0, v: 2 };
     d.sample = true;
     d.plan = presetVals(calc(d).pool, 'bal', d);
     return d;

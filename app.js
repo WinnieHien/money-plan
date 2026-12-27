@@ -14,7 +14,9 @@
     if (d.iraYearly == null) d.iraYearly = b.iraYearly;
     if (d.fundSaved == null) d.fundSaved = 0;
     if (d.eqRate == null) d.eqRate = 35;
-    d.tax = Object.assign(M.blankTax(), d.tax || {});
+    var oldTax = d.tax;
+    d.tax = Object.assign(M.blankTax(), oldTax || {});
+    if (oldTax && !oldTax.v) { d.tax.status = 'split'; d.tax.v = 2; }
     M.PEOPLE.forEach(function (k) {
       var p = d.pp[k], z = b.pp[k];
       if (p.match == null) p.match = 0;
@@ -144,6 +146,10 @@
     var tax = fed + soc + med + st;
     return { g: g, pre: pre, post: post, fed: fed, soc: soc, med: med, st: st, tax: tax, take: g - pre - post - tax };
   }
+  function filingFor(k) {
+    var st = D.tax.status;
+    return st === 'mfj' ? 'married, filing jointly with ' + (k === 'Winnie' ? 'Andrew' : 'Winnie') : st === 'split' ? (k === 'Winnie' ? 'married filing jointly' : 'single') : 'single';
+  }
   function paycheckTable(r, f, freq) {
     var c = payCol(r, f), m = payCol(r, 1);
     var every = { 52: 'every week', 26: 'every two weeks', 24: 'twice a month', 12: 'monthly' }[freq] || 'per paycheck';
@@ -178,7 +184,7 @@
         if (Math.abs(diff) <= 50) { mt = 'Close match: our estimate is within ' + money(Math.abs(diff)) + ' of your paystub.'; mc = 'background:#e3f4e8;color:#1f6b37'; }
         else { mt = 'Our estimate is ' + money(Math.abs(diff)) + (diff > 0 ? ' higher' : ' lower') + ' than your paystub. The plan uses your paystub number.'; mc = 'background:#fdf0d8;color:#7a4700'; }
       }
-      h += '<div class="tile" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">' + k + '</div>' +
+      h += '<div class="tile" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">' + k + ' <span class="pill" style="font-weight:400;background:#fff">Taxed as ' + filingFor(k) + '</span></div>' +
         '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px">' +
         '<label for="gross-' + k + '">Gross pay per paycheck</label>' + numIn('gross-' + k, 'gross', pp.gross, { cls: 'in', k: k, step: 50 }) +
         '<label for="freq-' + k + '">Paid</label><select id="freq-' + k + '" class="in" data-a="freq" data-k="' + k + '">' + [['52', 'Every week'], ['26', 'Every two weeks'], ['24', 'Twice a month'], ['12', 'Monthly']].map(function (o) { return '<option value="' + o[0] + '"' + (String(pp.freq) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
@@ -190,9 +196,10 @@
     });
     h += '</div><div class="lbl" style="margin-top:10px">Taxes are an estimate: federal income tax from the ' + M.TAX_YEAR + ' brackets, plus Social Security and Medicare, plus state tax. It will not match your paystub exactly, because paystubs follow your W-4. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
 
-    h += '<div class="card"><div style="font-size:15px;font-weight:600">Your tax set-up</div><div class="lbl" style="margin-bottom:10px">Used for the estimate until you add paystub numbers. Federal, Social Security and Medicare are filled in for you.</div>' +
+    h += '<div class="card"><div style="font-size:15px;font-weight:600">Your tax set-up</div><div class="lbl" style="margin-bottom:10px">Used for the estimate until you add paystub numbers. With Winnie married and Andrew single, each paycheck is figured on that person\'s own pay, and the child credit and exemptions go to Winnie.</div>' +
+      '<div style="font-size:13px;padding:8px 10px;border-radius:9px;background:#fdf0d8;color:#7a4700;margin-bottom:10px"><strong>Assumption:</strong> ' + (D.tax.status === 'split' ? 'Winnie\'s pay is taxed as married filing jointly and Andrew\'s as single, each on their own pay. That is how your two paychecks are set up to be withheld, so it is not one joint return.' : D.tax.status === 'mfj' ? 'Your pay is combined and taxed as one joint return.' : 'Each of you is taxed as single, on your own pay.') + ' Change it below.</div>' +
       '<div style="display:grid;grid-template-columns:1fr 190px;gap:8px 10px;align-items:center;font-size:14px;max-width:560px">' +
-      '<label for="taxstatus">How you file</label><select id="taxstatus" class="in" style="width:190px" data-a="taxstatus"><option value="mfj"' + (D.tax.status === 'mfj' ? ' selected' : '') + '>Married, filing jointly</option><option value="single"' + (D.tax.status === 'single' ? ' selected' : '') + '>Each files alone</option></select>' +
+      '<label for="taxstatus">How your paychecks are figured</label><select id="taxstatus" class="in" style="width:190px" data-a="taxstatus"><option value="split"' + (D.tax.status === 'split' ? ' selected' : '') + '>Winnie married, Andrew single</option><option value="mfj"' + (D.tax.status === 'mfj' ? ' selected' : '') + '>Together, married filing jointly</option><option value="single"' + (D.tax.status === 'single' ? ' selected' : '') + '>Each single</option></select>' +
       '<label for="taxkids">Kids under 17</label>' + numIn('taxkids', 'taxkids', D.tax.kids, { cls: 'in' }) +
       '<label for="taxstatename">State</label><select id="taxstatename" class="in" style="width:190px" data-a="taxstatename"><option value="MA"' + (D.tax.stateName === 'MA' ? ' selected' : '') + '>Massachusetts</option><option value="other"' + (D.tax.stateName !== 'MA' ? ' selected' : '') + '>Another state</option></select>' +
       (D.tax.stateName === 'MA' ? '' : '<label for="taxstate">State income tax rate, %</label>' + numIn('taxstate', 'taxstate', D.tax.state, { cls: 'in', ph: 'e.g. 5' })) + '</div>' +
@@ -396,7 +403,7 @@
     billfixed: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.fixed = el.checked; }); changed(); },
     dedfixed: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.fixed = el.checked; }); changed(); },
     dedowner: function (k) { D.deds.forEach(function (d) { if (d.id === k) d.owner = d.owner === 'Winnie' ? 'Andrew' : 'Winnie'; }); changed(); },
-    taxstatus: function (k, el) { D.tax.status = el.value === 'single' ? 'single' : 'mfj'; changed(); },
+    taxstatus: function (k, el) { D.tax.status = ['mfj', 'single'].indexOf(el.value) >= 0 ? el.value : 'split'; changed(); },
     taxstatename: function (k, el) { D.tax.stateName = el.value === 'MA' ? 'MA' : 'other'; changed(); },
     taxkids: function (k, el) { D.tax.kids = Math.min(10, Math.floor(num(el.value))); changed(); },
     taxstate: function (k, el) { D.tax.state = Math.min(20, num(el.value)); changed(); },
