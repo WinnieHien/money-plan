@@ -88,6 +88,15 @@
       '<div class="lbl">Each line is a monthly amount. ' + money(r.total) + ' \u00f7 ' + money(g) + ' = ' + s.retPct + '%. Equity is left out of pay, and the 401k you type must be named \u201c401k\u201d to count.</div></div></details>';
   }
 
+  function savParts(s) {
+    var m = M.metaFor(D);
+    var postItems = D.deds.filter(function (x) { return x.tax === 'post' && x.kind === 'saving' && x.amt > 0; });
+    var preItems = D.deds.filter(function (x) { return x.tax === 'pre' && x.kind === 'saving' && x.amt > 0; });
+    var planItems = D.plan.map(function (v, i) { return { n: m[i].n, cat: m[i].cat, amt: v }; }).filter(function (x) { return x.cat < 2 && x.amt > 0; });
+    var post = M.sum(postItems, function (x) { return x.amt; }), plan = M.sum(planItems, function (x) { return x.amt; });
+    var match = s.calc.ppl.Both.match / 12;
+    return { postItems: postItems, preItems: preItems, planItems: planItems, post: post, plan: plan, match: match, pre: M.sum(preItems, function (x) { return x.amt; }) + match, total: post + plan };
+  }
   function tileBtn(key, label, big, small) {
     return '<button type="button" class="tile tilebtn" data-a="tile" data-k="' + key + '" aria-expanded="' + (U.tile === key) + '"' + (U.tile === key ? ' style="outline:2px solid #2563eb"' : '') + '><span class="lbl" style="display:block">' + label + '</span><span style="display:block;font-weight:600">' + big + '</span>' + (small ? '<span class="lbl" style="display:block">' + esc(small) + '</span>' : '') + '</button>';
   }
@@ -96,7 +105,7 @@
     return '<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;' + (o.total ? 'border-top:1px solid #cfc8bd;margin-top:4px;font-weight:600;' : '') + (o.sub ? 'color:var(--muted);font-size:13px;' : '') + '"><span>' + esc(l) + '</span><span>' + v + '</span></div>';
   }
   function dhead(t) { return '<div style="font-weight:600;font-size:14px;margin:12px 0 2px">' + esc(t) + '</div>'; }
-  function tileDetail(c) {
+  function tileDetail(c, s) {
     var k = U.tile, h = '';
     if (!k) return '';
     if (k === 'in') {
@@ -115,6 +124,20 @@
         h += dhead(g) + items.map(function (b) { return drow(b.n || 'New line', money(b.amt) + (b.fixed ? ' <span style="color:var(--muted)">fixed</span>' : '')); }).join('') + drow('Total ' + g, money(M.sum(items, function (b) { return b.amt; })), { total: true });
       });
       h += drow('All bills each month', money(c.bills), { total: true });
+    } else if (k === 'sav') {
+      var v = savParts(s);
+      h += dhead('Counted in the total');
+      v.postItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + '), after tax from paycheck', money(x.amt)); });
+      v.planItems.forEach(function (x) { h += drow(x.n + ', from your Plan', money(x.amt)); });
+      if (!v.postItems.length && !v.planItems.length) h += drow('Nothing yet. Add some in Plan.', '');
+      h += drow('Saved and invested each month', money(v.total), { total: true });
+      if (v.pre > 0) {
+        h += dhead('Also saved before tax (not in the total)');
+        v.preItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + ')', money(x.amt)); });
+        if (v.match > 0) h += drow('Employer 401k match', money(v.match));
+        h += drow('Retirement saved before tax', money(v.pre), { total: true });
+        h += drow('These come out of your paycheck before the money in figure, so adding them again would count them twice.', '', { sub: true });
+      }
     }
     return '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px">' + h + '</div>';
   }
@@ -123,13 +146,15 @@
     var s = M.summary(D), c = s.calc, mark = U.markFixed;
     var billsCtrl = M.sum(D.bills.filter(function (b) { return !b.fixed; }), function (b) { return b.amt; });
     var dedsCtrl = M.sum(D.deds.filter(function (d) { return !d.fixed; }), function (d) { return d.amt; });
+    var sv = savParts(s);
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
       '<div><div class="lbl">Left to put to work</div><div style="font-size:28px;font-weight:700" class="' + (c.pool >= 0 ? 'good' : 'warn') + '">' + money(c.pool) + '</div></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;flex:1;min-width:280px;max-width:400px">' +
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;flex:1;min-width:300px;max-width:600px">' +
       tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') +
       tileBtn('bills', 'Bills', money(c.bills), money(billsCtrl) + ' in your control') +
+      tileBtn('sav', 'Savings and investments', money(sv.total), sv.pre > 0 ? '+ ' + money(sv.pre) + ' retirement before tax, not counted' : '') +
       '</div>' +
-      btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' + tileDetail(c) +
+      btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' + tileDetail(c, s) +
       '<div class="lbl" style="margin-top:8px">' + (mark ? 'Tick what you cannot change. Those go grey so you can focus on what is still yours to decide.' : 'Grey numbers are marked fixed. Use Mark as fixed to change which ones.') + '</div></div>';
 
     var billHtml = '<h2>Bills</h2>';
