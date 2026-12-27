@@ -156,17 +156,21 @@
       var actual = net > 0 ? net * freq / 12 : null;
       var take = actual === null ? estTake : actual;
       var eqYear = sum(p.eq);
+      // ESPP comes out of paychecks after tax, so getting it back is not taxed again. Only the extra is.
+      var espp = 12 * sum(mine.filter(function (x) { return x.tax === 'post' && (x.id === 'd8' || x.n === 'ESPP'); }), function (x) { return x.amt; });
+      var eqTaxable = Math.max(0, eqYear - espp);
+      var eqNet = eqYear - eqTaxable * d.eqRate / 100;
       ppl[k] = { gross: gross, pre: pre, post: post, tax: gross - pre - post - take, take: take, estTax: estTax, estParts: { federal: parts.federal / 12, social: parts.social / 12, medicare: parts.medicare / 12, state: parts.state / 12 }, estTake: estTake, actual: actual,
-        ded: pre + post, match: p.match || 0, eq: p.eq.slice(), eqYear: eqYear };
+        ded: pre + post, match: p.match || 0, eq: p.eq.slice(), eqYear: eqYear, espp: espp, eqTaxable: eqTaxable, eqNet: eqNet };
     });
-    var both = { gross: 0, pre: 0, post: 0, tax: 0, take: 0, ded: 0, match: 0, eqYear: 0, eq: new Array(12).fill(0) };
+    var both = { gross: 0, pre: 0, post: 0, tax: 0, take: 0, ded: 0, match: 0, eqYear: 0, eqNet: 0, espp: 0, eqTaxable: 0, eq: new Array(12).fill(0) };
     PEOPLE.forEach(function (k) {
-      ['gross', 'pre', 'post', 'tax', 'take', 'ded', 'match', 'eqYear'].forEach(function (f) { both[f] += ppl[k][f]; });
+      ['gross', 'pre', 'post', 'tax', 'take', 'ded', 'match', 'eqYear', 'eqNet', 'espp', 'eqTaxable'].forEach(function (f) { both[f] += ppl[k][f]; });
       ppl[k].eq.forEach(function (v, i) { both.eq[i] += v; });
     });
     ppl.Both = both;
     var keep = 1 - d.eqRate / 100;
-    var eqMonth = both.eqYear * keep / 12;
+    var eqMonth = both.eqNet / 12;
     var reimb = sum(d.deds.filter(function (x) { return x.reimb || x.id === 'd5'; }), function (x) { return x.amt; });
     var moneyIn = both.take + eqMonth + reimb;
     return { reimb: reimb, bills: bills, ppl: ppl, keep: keep, eqMonth: eqMonth, moneyIn: moneyIn, pool: moneyIn - bills, dedTotal: both.ded };

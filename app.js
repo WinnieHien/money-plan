@@ -196,7 +196,7 @@
   function income() {
     var c = M.calc(D), who = U.who, p = c.ppl[who];
     var people = who === 'Both' ? M.PEOPLE : [who];
-    var eqNet = p.eqYear * c.keep, maxEq = Math.max.apply(null, p.eq.concat([1]));
+    var eqNet = p.eqNet, maxEq = Math.max.apply(null, p.eq.concat([1]));
     var h = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('who', n, { k: n, pressed: who === n }); }).join('') + '</div>';
 
     h += '<div class="card"><div style="font-size:15px;font-weight:600">Set up your paycheck</div><div class="lbl" style="margin-bottom:10px">Enter your gross pay. Deductions come from the Budget page. Add what your paystub actually paid out to see how close our estimate is.</div><div class="cols2">';
@@ -247,7 +247,7 @@
     });
     h += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px;font-size:15px"><label for="eqrate" style="width:150px">Set aside for tax</label><input id="eqrate" type="range" min="20" max="50" step="1" value="' + D.eqRate + '" data-a="eqrate" style="flex:1"><span style="width:50px;text-align:right;font-weight:600">' + D.eqRate + '%</span></div>' +
       '<div class="lbl" style="margin-top:4px">22% is the flat federal rate normally withheld on equity. It does not cover Massachusetts (5%) or Medicare (1.45%), and your real bracket can be higher, so equity can leave a balance in April. Will I Owe can check that.</div>' +
-      '<div aria-live="polite" class="tile" style="margin-top:12px;font-size:14px">' + (p.eqYear ? 'Equity this year ' + money(p.eqYear) + '. After a ' + D.eqRate + '% tax set-aside, ' + money(eqNet) + ' is yours to plan with, about ' + money(eqNet / 12) + ' a month. Your biggest month brings in ' + money(maxEq * c.keep) + '.' : 'No equity entered for this person yet.') + '</div></div>';
+      '<div aria-live="polite" class="tile" style="margin-top:12px;font-size:14px">' + (p.eqYear ? 'Equity this year ' + money(p.eqYear) + '. ' + (p.espp > 0 ? 'Your ' + money(p.espp) + ' of ESPP contributions already had tax taken out, so the ' + D.eqRate + '% set-aside is only on the other ' + money(p.eqTaxable) + '. ' : 'After a ' + D.eqRate + '% tax set-aside, ') + money(eqNet) + ' is yours to plan with, about ' + money(eqNet / 12) + ' a month. Your biggest month brings in ' + money(p.eqYear ? maxEq * eqNet / p.eqYear : 0) + '.' : 'No equity entered for this person yet.') + '</div></div>';
     return h;
   }
 
