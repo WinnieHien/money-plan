@@ -89,8 +89,7 @@
     var billHtml = '<h2>Bills</h2>';
     ['Home', 'Kids', 'Subscriptions and phone', 'Everyday'].forEach(function (g) {
       var items = D.bills.filter(function (b) { return b.g === g; });
-      billHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + esc(g) + '</span><span style="display:flex;align-items:center;gap:8px">' + money(M.sum(items, function (b) { return b.amt; })) +
-        '<button class="btn sm" data-a="addbill" data-k="' + esc(g) + '" aria-label="Add a line to ' + esc(g) + '" style="padding:2px 12px;font-size:18px;line-height:1">+</button></span></div>';
+      billHtml += '<div class="bgroup"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + esc(g) + '</span><span>' + money(M.sum(items, function (b) { return b.amt; })) + '</span></div>';
       items.forEach(function (b) {
         var box = mark ? '<input type="checkbox" data-a="billfixed" data-k="' + b.id + '" aria-label="Mark ' + esc(b.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (b.fixed ? ' checked' : '') + '>' : '';
         if (b.custom) {
@@ -100,6 +99,7 @@
           billHtml += '<div class="row2">' + box + '<label for="bill-' + b.id + '" style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '">' + esc(b.n) + '</label>' + numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed }) + '</div>';
         }
       });
+      billHtml += '<button class="addlink" data-a="addbill" data-k="' + esc(g) + '" aria-label="Add a line to ' + esc(g) + '">+ Add a line</button></div>';
     });
 
     var dw = U.dedWho;
