@@ -20,7 +20,9 @@
   var Tax = typeof require === 'function' && typeof module !== 'undefined' ? require('./tax.js') : root.Tax;
   var TAX_YEAR = Tax && Tax.YEARS[new Date().getFullYear()] ? new Date().getFullYear() : 2026;
   var SS_RATE = 0.062, SS_WAGE_BASE = 184500, MEDICARE_RATE = 0.0145, MEDICARE_EXTRA = 0.009, MEDICARE_EXTRA_FROM = 200000;
-  function blankTax() { return { status: 'mfj', kids: 0, state: 0 }; }
+  // Massachusetts: flat 5% on income after personal exemptions, with a 4% surtax over about $1.1 million. Pre-tax 401k is NOT deducted for Massachusetts (health costs are). Exemptions are the 2025 amounts; the 2026 married figure is unchanged on the draft form.
+  var MA = { rate: 0.05, exSingle: 4400, exJoint: 8800, exDep: 1000, ficaCap: 2000, surtaxRate: 0.04, surtaxFrom: 1107750 };
+  function blankTax() { return { status: 'mfj', kids: 0, stateName: 'MA', state: 0 }; }
 
   // Yearly taxes for each person. wages = pay after pre-tax deductions; ficaWages = pay after only the deductions that also skip Social Security and Medicare (health costs, not 401k).
   function estimateTaxes(d) {
@@ -30,7 +32,7 @@
       var mine = d.deds.filter(function (x) { return x.owner === k && x.tax === 'pre'; });
       var pre = sum(mine, function (x) { return x.amt; }) * 12;
       var ficaFree = sum(mine.filter(function (x) { return x.kind !== 'saving'; }), function (x) { return x.amt; }) * 12;
-      return { gross: gross, wages: Math.max(0, gross - pre), fica: Math.max(0, gross - ficaFree) };
+      return { gross: gross, wages: Math.max(0, gross - pre), fica: Math.max(0, gross - ficaFree), stateWages: Math.max(0, gross - ficaFree) };
     });
     var fed = [0, 0];
     if (Tax) {
@@ -44,12 +46,26 @@
         fed = who.map(function (w, i) { return Tax.project({ year: yr, status: 'single', ytdWages: w.wages, curWages: 0, curFit: 0, ytdFit: 0, left: 0, freq: 'biweekly', kids: i === big ? (t.kids || 0) : 0 }).tax; });
       }
     }
-    return who.map(function (w, i) {
+    var parts = who.map(function (w, i) {
       var social = SS_RATE * Math.min(w.fica, SS_WAGE_BASE);
       var medicare = MEDICARE_RATE * w.fica + MEDICARE_EXTRA * Math.max(0, w.fica - MEDICARE_EXTRA_FROM);
-      var state = (t.state || 0) / 100 * w.wages;
-      return { federal: fed[i], social: social, medicare: medicare, state: state, total: fed[i] + social + medicare + state };
+      return { federal: fed[i], social: social, medicare: medicare, state: 0 };
     });
+    if (t.stateName === 'MA') {
+      var fic = parts.map(function (p) { return Math.min(MA.ficaCap, p.social + p.medicare); });
+      var big2 = who[0].stateWages >= who[1].stateWages ? 0 : 1;
+      var ma = function (wages, exemption, ficaDed) { var tx = Math.max(0, wages - exemption - ficaDed); return MA.rate * tx + MA.surtaxRate * Math.max(0, tx - MA.surtaxFrom); };
+      if (t.status === 'mfj') {
+        var tw = who[0].stateWages + who[1].stateWages;
+        var jt = ma(tw, MA.exJoint + MA.exDep * (t.kids || 0), fic[0] + fic[1]);
+        parts.forEach(function (p, i) { p.state = tw > 0 ? jt * who[i].stateWages / tw : jt / 2; });
+      } else {
+        parts.forEach(function (p, i) { p.state = ma(who[i].stateWages, MA.exSingle + (i === big2 ? MA.exDep * (t.kids || 0) : 0), fic[i]); });
+      }
+    } else {
+      parts.forEach(function (p, i) { p.state = (t.state || 0) / 100 * who[i].wages; });
+    }
+    return parts.map(function (p) { p.total = p.federal + p.social + p.medicare + p.state; return p; });
   }
 
   function money(n) { var r = Math.round(n); return (r < 0 ? '-' : '') + '$' + Math.abs(r).toLocaleString('en-US'); }
@@ -117,7 +133,7 @@
     d.pp.Winnie.gross = 6250; d.pp.Winnie.match = 4000; d.pp.Winnie.eq = [0, 6000, 0, 0, 19700, 0, 0, 6000, 0, 0, 19700, 0];
     d.pp.Andrew.gross = 5000; d.pp.Andrew.match = 3000; d.pp.Andrew.eq = [0, 0, 5000, 0, 0, 0, 0, 5000, 0, 0, 0, 0];
     d.fundSaved = 31000;
-    d.tax = { status: 'mfj', kids: 1, state: 5 };
+    d.tax = { status: 'mfj', kids: 1, stateName: 'MA', state: 0 };
     d.sample = true;
     d.plan = presetVals(calc(d).pool, 'bal', d);
     return d;
@@ -181,7 +197,7 @@
   }
 
   root.Model = { PEOPLE: PEOPLE, MONTHS: MONTHS, MONTH_NAMES: MONTH_NAMES, CATS: CATS, SHADES: SHADES, META: META, PRESETS: PRESETS, RET_TARGET: RET_TARGET,
-    blankTax: blankTax, estimateTaxes: estimateTaxes, TAX_YEAR: TAX_YEAR, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
+    blankTax: blankTax, MA: MA, estimateTaxes: estimateTaxes, TAX_YEAR: TAX_YEAR, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
     blankData: blankData, migrateBills: migrateBills, sampleData: sampleData, calc: calc, presetVals: presetVals, summary: summary, metrics: metrics };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Model;
 })(typeof window !== 'undefined' ? window : globalThis);

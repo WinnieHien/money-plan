@@ -167,14 +167,15 @@
         '<div aria-live="polite" style="margin-top:10px;font-size:13px;font-weight:600;padding:8px 10px;border-radius:9px;' + mc + '">' + esc(mt) + '</div>' +
         '<div style="margin-top:8px;font-size:14px"><strong>' + money(r.take) + '</strong> a month goes into your plan.</div></div>';
     });
-    h += '</div><div class="lbl" style="margin-top:10px">Taxes are an estimate: federal income tax from the ' + M.TAX_YEAR + ' brackets, plus Social Security and Medicare, plus the state rate below. It will not match your paystub exactly, because paystubs follow your W-4. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
+    h += '</div><div class="lbl" style="margin-top:10px">Taxes are an estimate: federal income tax from the ' + M.TAX_YEAR + ' brackets, plus Social Security and Medicare, plus state tax. It will not match your paystub exactly, because paystubs follow your W-4. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
 
     h += '<div class="card"><div style="font-size:15px;font-weight:600">Your tax set-up</div><div class="lbl" style="margin-bottom:10px">Used for the estimate until you add paystub numbers. Federal, Social Security and Medicare are filled in for you.</div>' +
       '<div style="display:grid;grid-template-columns:1fr 190px;gap:8px 10px;align-items:center;font-size:14px;max-width:560px">' +
       '<label for="taxstatus">How you file</label><select id="taxstatus" class="in" style="width:190px" data-a="taxstatus"><option value="mfj"' + (D.tax.status === 'mfj' ? ' selected' : '') + '>Married, filing jointly</option><option value="single"' + (D.tax.status === 'single' ? ' selected' : '') + '>Each files alone</option></select>' +
       '<label for="taxkids">Kids under 17</label>' + numIn('taxkids', 'taxkids', D.tax.kids, { cls: 'in' }) +
-      '<label for="taxstate">State income tax rate, %</label>' + numIn('taxstate', 'taxstate', D.tax.state, { cls: 'in', ph: 'e.g. 5' }) + '</div>' +
-      '<div class="lbl" style="margin-top:8px">Look up your state\'s rate, or enter 0 if it has no income tax. A flat rate is a rough stand-in for state brackets.</div></div>';
+      '<label for="taxstatename">State</label><select id="taxstatename" class="in" style="width:190px" data-a="taxstatename"><option value="MA"' + (D.tax.stateName === 'MA' ? ' selected' : '') + '>Massachusetts</option><option value="other"' + (D.tax.stateName !== 'MA' ? ' selected' : '') + '>Another state</option></select>' +
+      (D.tax.stateName === 'MA' ? '' : '<label for="taxstate">State income tax rate, %</label>' + numIn('taxstate', 'taxstate', D.tax.state, { cls: 'in', ph: 'e.g. 5' })) + '</div>' +
+      '<div class="lbl" style="margin-top:8px">Massachusetts is worked out for you: 5% after personal exemptions, with the 4% surtax over about $1.1 million. For another state, enter a flat rate (0 if it has no income tax).</div></div>';
 
     h += '<div class="grid3" style="margin-bottom:12px">' +
       '<div class="card" style="margin:0"><div class="lbl">Paychecks, take-home</div><div class="num">' + money(p.take) + '</div><div class="lbl">per month</div></div>' +
@@ -375,6 +376,7 @@
     dedfixed: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.fixed = el.checked; }); changed(); },
     dedowner: function (k) { D.deds.forEach(function (d) { if (d.id === k) d.owner = d.owner === 'Winnie' ? 'Andrew' : 'Winnie'; }); changed(); },
     taxstatus: function (k, el) { D.tax.status = el.value === 'single' ? 'single' : 'mfj'; changed(); },
+    taxstatename: function (k, el) { D.tax.stateName = el.value === 'MA' ? 'MA' : 'other'; changed(); },
     taxkids: function (k, el) { D.tax.kids = Math.min(10, Math.floor(num(el.value))); changed(); },
     taxstate: function (k, el) { D.tax.state = Math.min(20, num(el.value)); changed(); },
     freq: function (k, el) { D.pp[k].freq = Number(el.value) || 24; changed(); },
