@@ -64,7 +64,9 @@
       { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.', more: retHow(s) },
       s.bufGap <= 0 ? { t: 'Emergency fund', ok: true, head: 'Fully funded', sub: 'Six months of bills are set aside.' }
         : { t: 'Emergency fund', ok: false, head: s.monthsCovered.toFixed(1) + ' of 6 months', sub: s.buffer > 0 ? 'Full in about ' + s.monthsToFull + ' months at ' + money(s.buffer) + ' a month of core savings.' : 'Add to Core savings in Plan to fill it.' },
-      D.plan[3] > 0 ? { t: 'Taxes', ok: true, head: 'Covered', sub: money(D.plan[3]) + ' a month set aside.' } : { t: 'Taxes', ok: false, head: 'Nothing set aside', sub: 'Add some in Plan so April holds no surprise.' }
+      D.plan[3] > 0 ? { t: 'Taxes', ok: true, head: 'Covered', sub: money(D.plan[3]) + ' a month set aside.' } : { t: 'Taxes', ok: false, head: 'Nothing set aside', sub: 'Add some in Plan so April holds no surprise.' },
+      D.plan[1] > 0 ? { t: 'Investing', ok: true, head: money(D.plan[1]) + ' a month', sub: 'Brokerage only. Your IRA counts toward Retirement.' } : { t: 'Investing', ok: false, head: 'Nothing yet', sub: 'Add Brokerage in Plan. Your IRA counts toward Retirement.' },
+      D.plan[2] > 0 || D.fundSaved > 0 ? { t: 'Savings', ok: true, head: money(D.plan[2]) + ' a month', sub: 'Core savings. ' + money(D.fundSaved) + ' saved so far.' } : { t: 'Savings', ok: false, head: 'Nothing yet', sub: 'Add Core savings in Plan.' }
     ];
     var segs = M.CATS.map(function (k, i) { return { flex: s.cat[i], color: k.c }; });
     if (s.gap > 0) segs.push({ flex: s.gap, color: '#d6d0c6' });
