@@ -5,7 +5,7 @@
   var money = M.money, pct = M.pct, clamp = M.clamp;
 
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function num(v) { return Math.max(0, Number(v) || 0); }
+  function num(v) { return Math.max(0, Number(String(v).replace(/[^0-9.]/g, '')) || 0); }
 
   // Fill in anything an older saved copy might lack.
   function normalize(d) {
@@ -32,9 +32,11 @@
   function when(t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
   /* ---------- small pieces ---------- */
+  // Text boxes (not type=number) so the cursor can be put back after each redraw. Zero shows as an empty box.
   function numIn(id, act, val, o) {
     o = o || {};
-    return '<input id="' + id + '" class="' + (o.cls || 'in2') + (o.fixed ? ' fixed' : '') + '" type="number" min="0" step="' + (o.step || 10) + '" value="' + esc(val) + '" data-a="' + act + '"' + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + (o.i != null ? ' data-i="' + o.i + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>';
+    var shown = (val === 0 || val === '0' || val == null) ? '' : val;
+    return '<input id="' + id + '" class="' + (o.cls == null ? 'in2' : o.cls) + (o.fixed ? ' fixed' : '') + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(shown) + '" data-a="' + act + '"' + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + (o.i != null ? ' data-i="' + o.i + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + ' placeholder="' + esc(o.ph || '0') + '">';
   }
   function btn(a, text, o) {
     o = o || {};
@@ -310,7 +312,7 @@
     ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = num(el.value); }); changed(); },
     dedname: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
     gross: function (k, el) { D.pp[k].gross = num(el.value); changed(); },
-    net: function (k, el) { D.pp[k].net = el.value === '' ? '' : num(el.value); changed(); },
+    net: function (k, el) { D.pp[k].net = el.value.trim() === '' ? '' : num(el.value); changed(); },
     match: function (k, el) { D.pp[k].match = num(el.value); changed(); },
     eq: function (k, el) { D.pp[k].eq[Number(el.dataset.i)] = num(el.value); changed(); },
     eqrate: function (k, el) { D.eqRate = clamp(Number(el.value) || 35, 20, 50); changed(); },
