@@ -153,7 +153,7 @@
       h += '<div class="tile" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">' + k + '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px">' +
         '<label for="gross-' + k + '">Gross pay per paycheck</label>' + numIn('gross-' + k, 'gross', pp.gross, { cls: 'in', k: k, step: 50 }) +
-        '<label for="freq-' + k + '">Paid</label><select id="freq-' + k + '" class="in" data-a="freq" data-k="' + k + '">' + [['24', 'Twice a month'], ['26', 'Every two weeks'], ['12', 'Monthly']].map(function (o) { return '<option value="' + o[0] + '"' + (String(pp.freq) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<label for="freq-' + k + '">Paid</label><select id="freq-' + k + '" class="in" data-a="freq" data-k="' + k + '">' + [['52', 'Every week'], ['26', 'Every two weeks'], ['24', 'Twice a month'], ['12', 'Monthly']].map(function (o) { return '<option value="' + o[0] + '"' + (String(pp.freq) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label for="match-' + k + '">Employer 401k match per year</label>' + numIn('match-' + k, 'match', pp.match, { cls: 'in', k: k, step: 100 }) + '</div>' +
         '<div style="margin-top:12px;padding-top:8px;border-top:1px solid #e0dad0;font-size:14px;display:grid;gap:4px">' +
         '<div style="display:flex;justify-content:space-between"><span>Gross pay</span><span>' + money(pp.gross) + '</span></div>' +
