@@ -58,7 +58,7 @@
       return '<div class="card" style="padding:24px 26px"><h1 class="say">Start with what you earn, then what you owe.</h1><div class="lbl" style="font-size:15px">Add your pay and your bills and this page will tell you what is left to put to work each month.</div><div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">' + btn('goto', 'Add your paychecks', { k: 'income' }) + btn('goto', 'Add your bills', { k: 'budget' }) + '</div></div>';
     }
     var head = s.left >= 0 ? 'After bills and savings, you have ' + money(s.left) + ' a month to put to work.' : 'Your bills and savings are ' + money(-s.left) + ' a month more than you bring in.';
-    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly' + (c.reimb > 0 ? ', plus ' + money(c.reimb) + ' of FSA reimbursements' : '') + ') and ' + money(c.bills + s.saved) + ' is spoken for: ' + money(c.bills) + ' of bills and ' + money(s.saved) + ' saved and invested.';
+    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly' + (c.reimb > 0 ? ', plus ' + money(c.reimb) + ' of FSA reimbursements' : '') + ') and ' + money(c.bills + s.saved) + ' is spoken for: ' + money(c.bills) + ' of bills, ' + money(s.cat[1]) + ' set aside and ' + money(s.cat[0]) + ' invested.';
     var retOk = s.retPct >= M.RET_TARGET * 100;
     var checks = [
       { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.', more: retHow(s) },
@@ -93,9 +93,10 @@
     var postItems = D.deds.filter(function (x) { return x.tax === 'post' && x.kind === 'saving' && x.amt > 0; });
     var preItems = D.deds.filter(function (x) { return x.tax === 'pre' && x.kind === 'saving' && x.amt > 0; });
     var planItems = D.plan.map(function (v, i) { return { n: m[i].n, cat: m[i].cat, amt: v }; }).filter(function (x) { return x.cat < 2 && x.amt > 0; });
+    var invItems = planItems.filter(function (x) { return x.cat === 0; }), setItems = planItems.filter(function (x) { return x.cat === 1; });
     var post = M.sum(postItems, function (x) { return x.amt; }), plan = M.sum(planItems, function (x) { return x.amt; });
     var match = s.calc.ppl.Both.match / 12;
-    return { postItems: postItems, preItems: preItems, planItems: planItems, post: post, plan: plan, match: match, pre: M.sum(preItems, function (x) { return x.amt; }) + match, total: plan };
+    return { invItems: invItems, setItems: setItems, inv: M.sum(invItems, function (x) { return x.amt; }), set: M.sum(setItems, function (x) { return x.amt; }), postItems: postItems, preItems: preItems, planItems: planItems, post: post, plan: plan, match: match, pre: M.sum(preItems, function (x) { return x.amt; }) + match, total: plan };
   }
   function tileBtn(key, label, big, small) {
     return '<button type="button" class="tile tilebtn" data-a="tile" data-k="' + key + '" aria-expanded="' + (U.tile === key) + '"' + (U.tile === key ? ' style="outline:2px solid #2563eb"' : '') + '><span class="lbl" style="display:block">' + label + '</span><span style="display:block;font-weight:600">' + big + '</span>' + (small ? '<span class="lbl" style="display:block">' + esc(small) + '</span>' : '') + '</button>';
@@ -144,10 +145,17 @@
     if (k === 'sav') h = hs;
     if (k === 'spoken') {
       var sp = savParts(s);
-      h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">' +
-        '<div style="background:#f1eeea;border-radius:10px;padding:12px 14px"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b655c">Bills</div><div style="font-size:24px;font-weight:700;color:#4a453e">' + money(c.bills) + '</div><div class="lbl" style="margin-bottom:4px">The must-pays</div>' + hb + '</div>' +
-        '<div style="background:#e6f5ea;border:1px solid #bfe3c8;border-radius:10px;padding:12px 14px"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#1f6b37">Savings and investments</div><div style="font-size:24px;font-weight:700;color:#1f6b37">' + money(sp.total) + '</div><div class="lbl" style="margin-bottom:4px;color:#2f7a47">Money working for you</div>' + hs + '</div></div>' +
-        '<div style="margin-top:14px">' + drow('Bills plus savings and investments', money(c.bills + sp.total), { total: true }) + '</div>';
+      function lines(items, suffix) { return items.length ? items.map(function (x) { return drow(x.n, money(x.amt)); }).join('') : drow('Nothing yet. Add some in Plan.', ''); }
+      var pre = '';
+      if (sp.pre > 0) {
+        pre = dhead('Also saved before tax (not in the total)') + sp.preItems.map(function (x) { return drow(x.n + ' (' + x.owner + ')', money(x.amt)); }).join('') + (sp.match > 0 ? drow('Employer 401k match', money(sp.match)) : '') + drow('Retirement saved before tax', money(sp.pre), { total: true }) + drow('These come out of your paycheck before the money in figure, so adding them again would count them twice.', '', { sub: true });
+      }
+      function panel(bg, bd, fg, title, sub, total, body) { return '<div style="background:' + bg + ';border:1px solid ' + bd + ';border-radius:10px;padding:12px 14px"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:' + fg + '">' + title + '</div><div style="font-size:24px;font-weight:700;color:' + fg + '">' + total + '</div><div class="lbl" style="margin-bottom:4px;color:' + fg + '">' + sub + '</div>' + body + '</div>'; }
+      h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">' +
+        panel('#f1eeea', '#f1eeea', '#4a453e', 'Bills', 'The must-pays', money(c.bills), hb) +
+        panel('#e8eefb', '#c9d6f2', '#1c3a73', 'Set aside', 'Safety buffers and planned costs', money(sp.set), lines(sp.setItems)) +
+        panel('#e6f5ea', '#bfe3c8', '#1f6b37', 'Investing', 'Money working for you', money(sp.inv), lines(sp.invItems) + pre) + '</div>' +
+        '<div style="margin-top:14px">' + drow('Bills plus set aside plus investing', money(c.bills + sp.set + sp.inv), { total: true }) + '</div>';
     }
     return '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px">' + h + '</div>';
   }
@@ -160,7 +168,7 @@
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
       '<div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;flex:1;min-width:300px">' +
       tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') + '<span class="op" aria-hidden="true">\u2212</span>' +
-      tileBtn('spoken', 'Spoken for', money(spoken), 'Bills ' + money(c.bills) + ' + savings and investments ' + money(sv.total)) + '<span class="op" aria-hidden="true">=</span>' +
+      tileBtn('spoken', 'Spoken for', money(spoken), 'Bills ' + money(c.bills) + ' + set aside ' + money(sv.set) + ' + investing ' + money(sv.inv)) + '<span class="op" aria-hidden="true">=</span>' +
       '<div class="tile" style="flex:1;min-width:130px"><span class="lbl" style="display:block">Left to put to work</span><span style="display:block;font-weight:700;font-size:20px" class="' + (left >= 0 ? 'good' : 'warn') + '">' + money(left) + '</span></div></div>' +
       btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' + tileDetail(c, s) +
       '<div class="lbl" style="margin-top:8px">' + (mark ? 'Tick what you cannot change. Those go grey so you can focus on what is still yours to decide.' : 'Grey numbers are marked fixed. Use Mark as fixed to change which ones.') + '</div></div>';
