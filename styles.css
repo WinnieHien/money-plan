@@ -62,3 +62,6 @@ button.tagbtn{border:0;cursor:pointer;margin:0 10px 0 0;font:inherit;font-size:1
 
 button.tilebtn{display:block;width:100%;text-align:left;border:0;font:inherit;color:inherit;cursor:pointer}
 button.tilebtn:hover{filter:brightness(.97)}
+
+.op{align-self:center;font-size:20px;color:#8a847b;padding:0 2px}
+button.tilebtn{flex:1;min-width:130px;width:auto}

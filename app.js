@@ -117,15 +117,19 @@
       }
       if (c.reimb > 0) h += drow('Dependent care FSA paid back to you', money(c.reimb));
       h += drow('Money in each month', money(c.moneyIn), { total: true });
-    } else if (k === 'bills') {
+    }
+    if (k === 'bills' || k === 'spoken') {
+      if (k === 'spoken') h += '<div style="font-weight:700;font-size:15px;margin-top:2px">Bills</div>';
       ['Home', 'Kids', 'Subscriptions and phone', 'Everyday'].forEach(function (g) {
         var items = D.bills.filter(function (b) { return b.g === g && b.amt > 0; });
         if (!items.length) return;
         h += dhead(g) + items.map(function (b) { return drow(b.n || 'New line', money(b.amt) + (b.fixed ? ' <span style="color:var(--muted)">fixed</span>' : '')); }).join('') + drow('Total ' + g, money(M.sum(items, function (b) { return b.amt; })), { total: true });
       });
       h += drow('All bills each month', money(c.bills), { total: true });
-    } else if (k === 'sav') {
+    }
+    if (k === 'sav' || k === 'spoken') {
       var v = savParts(s);
+      if (k === 'spoken') h += '<div style="font-weight:700;font-size:15px;margin-top:18px">Savings and investments</div>';
       h += dhead('Counted in the total');
       v.planItems.forEach(function (x) { h += drow(x.n + ', from your Plan', money(x.amt)); });
       if (!v.planItems.length) h += drow('Nothing yet. Add some in Plan.', '');
@@ -143,6 +147,7 @@
         h += drow('These come out of your paycheck before the money in figure, so adding them again would count them twice.', '', { sub: true });
       }
     }
+    if (k === 'spoken') h += '<div style="margin-top:14px">' + drow('Bills plus savings and investments', money(c.bills + savParts(s).total), { total: true }) + '</div>';
     return '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px">' + h + '</div>';
   }
 
@@ -150,14 +155,12 @@
     var s = M.summary(D), c = s.calc, mark = U.markFixed;
     var billsCtrl = M.sum(D.bills.filter(function (b) { return !b.fixed; }), function (b) { return b.amt; });
     var dedsCtrl = M.sum(D.deds.filter(function (d) { return !d.fixed; }), function (d) { return d.amt; });
-    var sv = savParts(s);
+    var sv = savParts(s), spoken = c.bills + sv.total, left = c.moneyIn - spoken;
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
-      '<div><div class="lbl">Left to put to work</div><div style="font-size:28px;font-weight:700" class="' + (c.pool >= 0 ? 'good' : 'warn') + '">' + money(c.pool) + '</div></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;flex:1;min-width:300px;max-width:600px">' +
-      tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') +
-      tileBtn('bills', 'Bills', money(c.bills), money(billsCtrl) + ' in your control') +
-      tileBtn('sav', 'Savings and investments', money(sv.total), sv.pre > 0 ? '+ ' + money(sv.pre) + ' retirement before tax, not counted' : '') +
-      '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;flex:1;min-width:300px">' +
+      tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') + '<span class="op" aria-hidden="true">\u2212</span>' +
+      tileBtn('spoken', 'Spoken for', money(spoken), 'Bills ' + money(c.bills) + ' + savings and investments ' + money(sv.total)) + '<span class="op" aria-hidden="true">=</span>' +
+      '<div class="tile" style="flex:1;min-width:130px"><span class="lbl" style="display:block">Left to put to work</span><span style="display:block;font-weight:700;font-size:20px" class="' + (left >= 0 ? 'good' : 'warn') + '">' + money(left) + '</span></div></div>' +
       btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' + tileDetail(c, s) +
       '<div class="lbl" style="margin-top:8px">' + (mark ? 'Tick what you cannot change. Those go grey so you can focus on what is still yours to decide.' : 'Grey numbers are marked fixed. Use Mark as fixed to change which ones.') + '</div></div>';
 
