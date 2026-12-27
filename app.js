@@ -115,13 +115,6 @@
         h += dhead(g) + items.map(function (b) { return drow(b.n || 'New line', money(b.amt) + (b.fixed ? ' <span style="color:var(--muted)">fixed</span>' : '')); }).join('') + drow('Total ' + g, money(M.sum(items, function (b) { return b.amt; })), { total: true });
       });
       h += drow('All bills each month', money(c.bills), { total: true });
-    } else if (k === 'deds') {
-      [['pre', 'Before tax'], ['post', 'After tax']].forEach(function (g) {
-        var items = D.deds.filter(function (x) { return x.tax === g[0] && x.amt > 0; });
-        if (!items.length) return;
-        h += dhead(g[1]) + items.map(function (x) { return drow(x.n + ' (' + x.owner + ')', money(x.amt)); }).join('') + drow('Total ' + g[1].toLowerCase(), money(M.sum(items, function (x) { return x.amt; })), { total: true });
-      });
-      h += drow('All taken from paychecks each month', money(c.dedTotal), { total: true });
     }
     return '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px">' + h + '</div>';
   }
@@ -132,10 +125,10 @@
     var dedsCtrl = M.sum(D.deds.filter(function (d) { return !d.fixed; }), function (d) { return d.amt; });
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
       '<div><div class="lbl">Left to put to work</div><div style="font-size:28px;font-weight:700" class="' + (c.pool >= 0 ? 'good' : 'warn') + '">' + money(c.pool) + '</div></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;flex:1;min-width:300px;max-width:560px">' +
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;flex:1;min-width:280px;max-width:400px">' +
       tileBtn('in', 'Money in', money(c.moneyIn), c.reimb > 0 ? 'includes ' + money(c.reimb) + ' FSA reimbursed' : '') +
       tileBtn('bills', 'Bills', money(c.bills), money(billsCtrl) + ' in your control') +
-      tileBtn('deds', 'From paychecks', money(c.dedTotal), money(dedsCtrl) + ' in your control') + '</div>' +
+      '</div>' +
       btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' + tileDetail(c) +
       '<div class="lbl" style="margin-top:8px">' + (mark ? 'Tick what you cannot change. Those go grey so you can focus on what is still yours to decide.' : 'Grey numbers are marked fixed. Use Mark as fixed to change which ones.') + '</div></div>';
 
