@@ -14,6 +14,7 @@
     if (d.iraYearly == null) d.iraYearly = b.iraYearly;
     if (d.fundSaved == null) d.fundSaved = 0;
     if (d.eqRate == null) d.eqRate = 35;
+    d.tax = Object.assign(M.blankTax(), d.tax || {});
     M.PEOPLE.forEach(function (k) {
       var p = d.pp[k], z = b.pp[k];
       if (p.match == null) p.match = 0;
@@ -29,7 +30,7 @@
   var U = { tab: 'home', who: 'Both', dedWho: 'Both', markFixed: false, label: '', msg: '', confirmDel: null, activeId: null, cmp: {}, editing: null };
   var nid = 0;
 
-  function snapOf() { return M.clone({ bills: D.bills, deds: D.deds, pp: D.pp, eqRate: D.eqRate, plan: D.plan, iraYearly: D.iraYearly, fundSaved: D.fundSaved }); }
+  function snapOf() { return M.clone({ bills: D.bills, deds: D.deds, pp: D.pp, eqRate: D.eqRate, tax: D.tax, plan: D.plan, iraYearly: D.iraYearly, fundSaved: D.fundSaved }); }
   function fullOf(snap) { var d = M.clone(snap); d.sample = false; return normalize(d); }
   function when(t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
@@ -148,7 +149,7 @@
       var mt = 'Add your paystub take-home to compare.', mc = 'background:#eeebe6;color:#4a453e';
       if (act > 0) {
         if (Math.abs(diff) <= 50) { mt = 'Close match: our estimate is within ' + money(Math.abs(diff)) + ' of your paystub.'; mc = 'background:#e3f4e8;color:#1f6b37'; }
-        else { mt = 'Our estimate is ' + money(Math.abs(diff)) + (diff > 0 ? ' higher' : ' lower') + ' than your paystub. Real tax logic comes later; the plan uses your paystub number.'; mc = 'background:#fdf0d8;color:#7a4700'; }
+        else { mt = 'Our estimate is ' + money(Math.abs(diff)) + (diff > 0 ? ' higher' : ' lower') + ' than your paystub. The plan uses your paystub number.'; mc = 'background:#fdf0d8;color:#7a4700'; }
       }
       h += '<div class="tile" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">' + k + '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px">' +
@@ -159,13 +160,21 @@
         '<div style="display:flex;justify-content:space-between"><span>Gross pay</span><span>' + money(pp.gross) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between"><span>Pre-tax deductions <span class="lbl">from Budget</span></span><span>- ' + money(r.pre * f) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between"><span>After-tax deductions <span class="lbl">from Budget</span></span><span>- ' + money(r.post * f) + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between"><span>Taxes <span class="lbl">placeholder estimate</span></span><span>- ' + money(r.estTax * f) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>Taxes <span class="lbl">estimate</span></span><span>- ' + money(r.estTax * f) + '</span></div>' +
+        '<div class="lbl" style="font-size:12px;line-height:1.4">Federal ' + money(r.estParts.federal * f) + ', Social Security ' + money(r.estParts.social * f) + ', Medicare ' + money(r.estParts.medicare * f) + (r.estParts.state ? ', state ' + money(r.estParts.state * f) : '') + '</div>' +
         '<div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #e0dad0;padding-top:4px"><span>Estimated take-home</span><span>' + money(est) + '</span></div></div>' +
         '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;margin-top:12px"><label for="net-' + k + '">Actual take-home on your paystub</label>' + numIn('net-' + k, 'net', pp.net, { cls: 'in', k: k, ph: 'Amount' }) + '</div>' +
         '<div aria-live="polite" style="margin-top:10px;font-size:13px;font-weight:600;padding:8px 10px;border-radius:9px;' + mc + '">' + esc(mt) + '</div>' +
         '<div style="margin-top:8px;font-size:14px"><strong>' + money(r.take) + '</strong> a month goes into your plan.</div></div>';
     });
-    h += '</div><div class="lbl" style="margin-top:10px">Taxes use a rough placeholder (about 22% of pay after pre-tax deductions) until we build real tax logic. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
+    h += '</div><div class="lbl" style="margin-top:10px">Taxes are an estimate: federal income tax from the ' + M.TAX_YEAR + ' brackets, plus Social Security and Medicare, plus the state rate below. It will not match your paystub exactly, because paystubs follow your W-4. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
+
+    h += '<div class="card"><div style="font-size:15px;font-weight:600">Your tax set-up</div><div class="lbl" style="margin-bottom:10px">Used for the estimate until you add paystub numbers. Federal, Social Security and Medicare are filled in for you.</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 190px;gap:8px 10px;align-items:center;font-size:14px;max-width:560px">' +
+      '<label for="taxstatus">How you file</label><select id="taxstatus" class="in" style="width:190px" data-a="taxstatus"><option value="mfj"' + (D.tax.status === 'mfj' ? ' selected' : '') + '>Married, filing jointly</option><option value="single"' + (D.tax.status === 'single' ? ' selected' : '') + '>Each files alone</option></select>' +
+      '<label for="taxkids">Kids under 17</label>' + numIn('taxkids', 'taxkids', D.tax.kids, { cls: 'in' }) +
+      '<label for="taxstate">State income tax rate, %</label>' + numIn('taxstate', 'taxstate', D.tax.state, { cls: 'in', ph: 'e.g. 5' }) + '</div>' +
+      '<div class="lbl" style="margin-top:8px">Look up your state\'s rate, or enter 0 if it has no income tax. A flat rate is a rough stand-in for state brackets.</div></div>';
 
     h += '<div class="grid3" style="margin-bottom:12px">' +
       '<div class="card" style="margin:0"><div class="lbl">Paychecks, take-home</div><div class="num">' + money(p.take) + '</div><div class="lbl">per month</div></div>' +
@@ -365,6 +374,9 @@
     billfixed: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.fixed = el.checked; }); changed(); },
     dedfixed: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.fixed = el.checked; }); changed(); },
     dedowner: function (k) { D.deds.forEach(function (d) { if (d.id === k) d.owner = d.owner === 'Winnie' ? 'Andrew' : 'Winnie'; }); changed(); },
+    taxstatus: function (k, el) { D.tax.status = el.value === 'single' ? 'single' : 'mfj'; changed(); },
+    taxkids: function (k, el) { D.tax.kids = Math.min(10, Math.floor(num(el.value))); changed(); },
+    taxstate: function (k, el) { D.tax.state = Math.min(20, num(el.value)); changed(); },
     freq: function (k, el) { D.pp[k].freq = Number(el.value) || 24; changed(); },
     cmp: function (k, el) { U.cmp[k] = el.checked; render(); },
     import: function (k, el) {

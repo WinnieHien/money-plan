@@ -15,8 +15,42 @@
   ];
   var PRESETS = { bal: [0.20, 0.21, 0.16, 0.14, 0.10, 0.07, 0.07], buf: [0.20, 0.07, 0.32, 0.16, 0.10, 0.07, 0.07] };
   var RET_TARGET = 0.15;
-  // Rough placeholder until real tax logic exists. Used only when no paystub take-home is entered.
-  var PLACEHOLDER_TAX = 0.22;
+  // Estimated taxes, used only until a paystub take-home is entered. Federal comes from will-i-owe's brackets (tax.js).
+  // Social Security and Medicare are added on top. State is a flat rate the person enters.
+  var Tax = typeof require === 'function' && typeof module !== 'undefined' ? require('./tax.js') : root.Tax;
+  var TAX_YEAR = Tax && Tax.YEARS[new Date().getFullYear()] ? new Date().getFullYear() : 2026;
+  var SS_RATE = 0.062, SS_WAGE_BASE = 184500, MEDICARE_RATE = 0.0145, MEDICARE_EXTRA = 0.009, MEDICARE_EXTRA_FROM = 200000;
+  function blankTax() { return { status: 'mfj', kids: 0, state: 0 }; }
+
+  // Yearly taxes for each person. wages = pay after pre-tax deductions; ficaWages = pay after only the deductions that also skip Social Security and Medicare (health costs, not 401k).
+  function estimateTaxes(d) {
+    var t = Object.assign(blankTax(), d.tax || {});
+    var who = PEOPLE.map(function (k) {
+      var p = d.pp[k], gross = (p.gross || 0) * (p.freq || 24);
+      var mine = d.deds.filter(function (x) { return x.owner === k && x.tax === 'pre'; });
+      var pre = sum(mine, function (x) { return x.amt; }) * 12;
+      var ficaFree = sum(mine.filter(function (x) { return x.kind !== 'saving'; }), function (x) { return x.amt; }) * 12;
+      return { gross: gross, wages: Math.max(0, gross - pre), fica: Math.max(0, gross - ficaFree) };
+    });
+    var fed = [0, 0];
+    if (Tax) {
+      var yr = TAX_YEAR;
+      if (t.status === 'mfj') {
+        var tot = who[0].wages + who[1].wages;
+        var joint = Tax.project({ year: yr, status: 'mfj', ytdWages: tot, curWages: 0, curFit: 0, ytdFit: 0, left: 0, freq: 'biweekly', kids: t.kids || 0 }).tax;
+        fed = who.map(function (w) { return tot > 0 ? joint * w.wages / tot : joint / 2; });
+      } else {
+        var big = who[0].wages >= who[1].wages ? 0 : 1;
+        fed = who.map(function (w, i) { return Tax.project({ year: yr, status: 'single', ytdWages: w.wages, curWages: 0, curFit: 0, ytdFit: 0, left: 0, freq: 'biweekly', kids: i === big ? (t.kids || 0) : 0 }).tax; });
+      }
+    }
+    return who.map(function (w, i) {
+      var social = SS_RATE * Math.min(w.fica, SS_WAGE_BASE);
+      var medicare = MEDICARE_RATE * w.fica + MEDICARE_EXTRA * Math.max(0, w.fica - MEDICARE_EXTRA_FROM);
+      var state = (t.state || 0) / 100 * w.wages;
+      return { federal: fed[i], social: social, medicare: medicare, state: state, total: fed[i] + social + medicare + state };
+    });
+  }
 
   function money(n) { var r = Math.round(n); return (r < 0 ? '-' : '') + '$' + Math.abs(r).toLocaleString('en-US'); }
   function pct(a, b) { return b > 0 ? Math.round(a / b * 100) + '%' : '0%'; }
@@ -70,7 +104,7 @@
   // Everything the person types. All zeros: the structure of the sheet with none of the numbers.
   function blankData() {
     return { bills: blankBills(), deds: blankDeds(), pp: { Winnie: blankPerson(), Andrew: blankPerson() },
-      eqRate: 35, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 15000, fundSaved: 0, sample: false };
+      eqRate: 35, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 15000, fundSaved: 0, tax: blankTax(), sample: false };
   }
 
   // Made-up numbers so a first visit shows how the app works.
@@ -83,6 +117,7 @@
     d.pp.Winnie.gross = 6250; d.pp.Winnie.match = 4000; d.pp.Winnie.eq = [0, 6000, 0, 0, 19700, 0, 0, 6000, 0, 0, 19700, 0];
     d.pp.Andrew.gross = 5000; d.pp.Andrew.match = 3000; d.pp.Andrew.eq = [0, 0, 5000, 0, 0, 0, 0, 5000, 0, 0, 0, 0];
     d.fundSaved = 31000;
+    d.tax = { status: 'mfj', kids: 1, state: 5 };
     d.sample = true;
     d.plan = presetVals(calc(d).pool, 'bal', d);
     return d;
@@ -91,19 +126,19 @@
   // Money in, bills, take-home per person. d needs bills, deds, pp, eqRate.
   function calc(d) {
     var bills = sum(d.bills, function (b) { return b.amt; });
-    var ppl = {};
-    PEOPLE.forEach(function (k) {
+    var ppl = {}, taxes = estimateTaxes(d);
+    PEOPLE.forEach(function (k, ki) {
       var p = d.pp[k], freq = p.freq || 24, gross = p.gross * freq / 12;
       var mine = d.deds.filter(function (x) { return x.owner === k; });
       var pre = sum(mine.filter(function (x) { return x.tax === 'pre'; }), function (x) { return x.amt; });
       var post = sum(mine.filter(function (x) { return x.tax === 'post'; }), function (x) { return x.amt; });
-      var estTax = Math.max(0, (gross - pre) * PLACEHOLDER_TAX);
+      var parts = taxes[ki], estTax = parts.total / 12;
       var estTake = gross - pre - estTax - post;
       var net = Number(p.net) || 0;
       var actual = net > 0 ? net * freq / 12 : null;
       var take = actual === null ? estTake : actual;
       var eqYear = sum(p.eq);
-      ppl[k] = { gross: gross, pre: pre, post: post, tax: gross - pre - post - take, take: take, estTax: estTax, estTake: estTake, actual: actual,
+      ppl[k] = { gross: gross, pre: pre, post: post, tax: gross - pre - post - take, take: take, estTax: estTax, estParts: { federal: parts.federal / 12, social: parts.social / 12, medicare: parts.medicare / 12, state: parts.state / 12 }, estTake: estTake, actual: actual,
         ded: pre + post, match: p.match || 0, eq: p.eq.slice(), eqYear: eqYear };
     });
     var both = { gross: 0, pre: 0, post: 0, tax: 0, take: 0, ded: 0, match: 0, eqYear: 0, eq: new Array(12).fill(0) };
@@ -146,7 +181,7 @@
   }
 
   root.Model = { PEOPLE: PEOPLE, MONTHS: MONTHS, MONTH_NAMES: MONTH_NAMES, CATS: CATS, SHADES: SHADES, META: META, PRESETS: PRESETS, RET_TARGET: RET_TARGET,
-    PLACEHOLDER_TAX: PLACEHOLDER_TAX, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
+    blankTax: blankTax, estimateTaxes: estimateTaxes, TAX_YEAR: TAX_YEAR, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
     blankData: blankData, migrateBills: migrateBills, sampleData: sampleData, calc: calc, presetVals: presetVals, summary: summary, metrics: metrics };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Model;
 })(typeof window !== 'undefined' ? window : globalThis);
