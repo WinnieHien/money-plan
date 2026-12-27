@@ -387,9 +387,9 @@
     // typing
     bill: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.amt = num(el.value); }); changed(); },
     editname: function (k) { U.editing = k; render(); var el = document.getElementById('billname-' + k) || document.getElementById('dedname-' + k); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
-    billname: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.n = el.value; }); changed(); },
+    billname: function (k, el) { U.editing = k; D.bills.forEach(function (b) { if (b.id === k) b.n = el.value; }); changed(); },
     ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = num(el.value); }); changed(); },
-    dedname: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
+    dedname: function (k, el) { U.editing = k; D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
     gross: function (k, el) { D.pp[k].gross = num(el.value); changed(); },
     net: function (k, el) { D.pp[k].net = el.value.trim() === '' ? '' : num(el.value); changed(); },
     match: function (k, el) { D.pp[k].match = num(el.value); changed(); },
