@@ -106,7 +106,7 @@
   }
   function dhead(t) { return '<div style="font-weight:600;font-size:14px;margin:12px 0 2px">' + esc(t) + '</div>'; }
   function tileDetail(c, s) {
-    var k = U.tile, h = '';
+    var k = U.tile, h = '', hb = '', hs = '';
     if (!k) return '';
     if (k === 'in') {
       M.PEOPLE.forEach(function (o) { h += drow(o + ' take-home from paychecks', money(c.ppl[o].take)); });
@@ -119,30 +119,36 @@
       h += drow('Money in each month', money(c.moneyIn), { total: true });
     }
     if (k === 'bills' || k === 'spoken') {
-      if (k === 'spoken') h += '<div style="font-weight:700;font-size:15px;margin-top:2px">Bills</div>';
       ['Home', 'Kids', 'Subscriptions and phone', 'Everyday'].forEach(function (g) {
         var items = D.bills.filter(function (b) { return b.g === g && b.amt > 0; });
         if (!items.length) return;
-        h += dhead(g) + items.map(function (b) { return drow(b.n || 'New line', money(b.amt) + (b.fixed ? ' <span style="color:var(--muted)">fixed</span>' : '')); }).join('') + drow('Total ' + g, money(M.sum(items, function (b) { return b.amt; })), { total: true });
+        hb += dhead(g) + items.map(function (b) { return drow(b.n || 'New line', money(b.amt) + (b.fixed ? ' <span style="color:var(--muted)">fixed</span>' : '')); }).join('') + drow('Total ' + g, money(M.sum(items, function (b) { return b.amt; })), { total: true });
       });
-      h += drow('All bills each month', money(c.bills), { total: true });
+      hb += drow('All bills each month', money(c.bills), { total: true });
     }
     if (k === 'sav' || k === 'spoken') {
       var v = savParts(s);
-      if (k === 'spoken') h += '<div style="font-weight:700;font-size:15px;margin-top:18px">Savings and investments</div>';
-      h += dhead('Counted in the total');
-      v.planItems.forEach(function (x) { h += drow(x.n + ', from your Plan', money(x.amt)); });
-      if (!v.planItems.length) h += drow('Nothing yet. Add some in Plan.', '');
-      h += drow('Saved and invested each month', money(v.total), { total: true });
+      hs += dhead('Counted in the total');
+      v.planItems.forEach(function (x) { hs += drow(x.n + ', from your Plan', money(x.amt)); });
+      if (!v.planItems.length) hs += drow('Nothing yet. Add some in Plan.', '');
+      hs += drow('Saved and invested each month', money(v.total), { total: true });
       if (v.pre > 0) {
-        h += dhead('Also saved before tax (not in the total)');
-        v.preItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + ')', money(x.amt)); });
-        if (v.match > 0) h += drow('Employer 401k match', money(v.match));
-        h += drow('Retirement saved before tax', money(v.pre), { total: true });
-        h += drow('These come out of your paycheck before the money in figure, so adding them again would count them twice.', '', { sub: true });
+        hs += dhead('Also saved before tax (not in the total)');
+        v.preItems.forEach(function (x) { hs += drow(x.n + ' (' + x.owner + ')', money(x.amt)); });
+        if (v.match > 0) hs += drow('Employer 401k match', money(v.match));
+        hs += drow('Retirement saved before tax', money(v.pre), { total: true });
+        hs += drow('These come out of your paycheck before the money in figure, so adding them again would count them twice.', '', { sub: true });
       }
     }
-    if (k === 'spoken') h += '<div style="margin-top:14px">' + drow('Bills plus savings and investments', money(c.bills + savParts(s).total), { total: true }) + '</div>';
+    if (k === 'bills') h = hb;
+    if (k === 'sav') h = hs;
+    if (k === 'spoken') {
+      var sp = savParts(s);
+      h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">' +
+        '<div style="background:#f1eeea;border-radius:10px;padding:12px 14px"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b655c">Bills</div><div style="font-size:24px;font-weight:700;color:#4a453e">' + money(c.bills) + '</div><div class="lbl" style="margin-bottom:4px">The must-pays</div>' + hb + '</div>' +
+        '<div style="background:#e6f5ea;border:1px solid #bfe3c8;border-radius:10px;padding:12px 14px"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#1f6b37">Savings and investments</div><div style="font-size:24px;font-weight:700;color:#1f6b37">' + money(sp.total) + '</div><div class="lbl" style="margin-bottom:4px;color:#2f7a47">Money working for you</div>' + hs + '</div></div>' +
+        '<div style="margin-top:14px">' + drow('Bills plus savings and investments', money(c.bills + sp.total), { total: true }) + '</div>';
+    }
     return '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px">' + h + '</div>';
   }
 
