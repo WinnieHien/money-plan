@@ -107,20 +107,20 @@
       '<div role="group" aria-label="Whose deductions" style="display:flex;gap:6px;margin:10px 0 0">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('dedwho', n, { k: n, sm: true, pressed: dw === n }); }).join('') + '</div>';
     [['pre', 'Pre-tax deductions'], ['post', 'After-tax deductions']].forEach(function (g) {
       var items = D.deds.filter(function (d) { return d.tax === g[0] && (dw === 'Both' || d.owner === dw); });
-      dedHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + g[1] + '</span><span style="display:flex;align-items:center;gap:8px">' + money(M.sum(items, function (d) { return d.amt; })) +
-        '<button class="btn sm" data-a="addded" data-k="' + g[0] + '" aria-label="Add a line to ' + g[1].toLowerCase() + '" style="padding:2px 12px;font-size:18px;line-height:1">+</button></span></div>';
+      dedHtml += '<div class="bgroup"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + g[1] + '</span><span>' + money(M.sum(items, function (d) { return d.amt; })) + '</span></div>';
       items.forEach(function (d) {
         var box = mark ? '<input type="checkbox" data-a="dedfixed" data-k="' + d.id + '" aria-label="Mark ' + esc(d.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (d.fixed ? ' checked' : '') + '>' : '';
         if (d.custom) {
-          dedHtml += '<div class="row2">' + box + '<input id="dedname-' + d.id + '" type="text" class="in2" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1;width:auto;min-width:80px;text-align:left">' +
-            '<select class="in2 tagsel ' + d.owner.toLowerCase() + '" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck" style="width:92px">' + M.PEOPLE.map(function (n) { return '<option' + (d.owner === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
-            numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '<button class="btn sm" data-a="rmded" data-k="' + d.id + '" aria-label="Remove this line" style="padding:2px 10px">&times;</button></div>';
+          dedHtml += '<div class="row2">' + box + '<input id="dedname-' + d.id + '" type="text" class="nameline" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1">' +
+            (dw === 'Both' ? '<button class="tag tagbtn ' + d.owner.toLowerCase() + '" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck: ' + d.owner + '. Click to switch" title="Click to switch">' + esc(d.owner) + '</button>' : '') +
+            numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '</div>';
         } else {
           var note = d.kind === 'saving' ? 'saving' : '';
           var tag = dw === 'Both' ? ' <span class="tag ' + d.owner.toLowerCase() + '">' + esc(d.owner) + '</span>' : '';
           dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + tag + (note ? ' <span class="lbl">' + note + '</span>' : '') + '</label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
         }
       });
+      dedHtml += '<button class="addlink" data-a="addded" data-k="' + g[0] + '" aria-label="Add a line to ' + g[1].toLowerCase() + '">+ Add a line</button></div>';
     });
     var shown = D.deds.filter(function (d) { return dw === 'Both' || d.owner === dw; });
     var costs = M.sum(shown.filter(function (d) { return d.kind !== 'saving'; }), function (d) { return d.amt; });
@@ -336,7 +336,7 @@
     // ticks, menus, files
     billfixed: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.fixed = el.checked; }); changed(); },
     dedfixed: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.fixed = el.checked; }); changed(); },
-    dedowner: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.owner = el.value; }); changed(); },
+    dedowner: function (k) { D.deds.forEach(function (d) { if (d.id === k) d.owner = d.owner === 'Winnie' ? 'Andrew' : 'Winnie'; }); changed(); },
     freq: function (k, el) { D.pp[k].freq = Number(el.value) || 24; changed(); },
     cmp: function (k, el) { U.cmp[k] = el.checked; render(); },
     import: function (k, el) {
