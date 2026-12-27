@@ -26,7 +26,7 @@
   var D = normalize(S.loadData() || M.sampleData());
   var SC = S.loadScenarios();
   SC.forEach(function (x) { if (x.snap && x.snap.bills) x.snap.bills = M.migrateBills(x.snap.bills); });
-  var U = { tab: 'home', who: 'Both', dedWho: 'Both', markFixed: false, label: '', msg: '', confirmDel: null, activeId: null, cmp: {} };
+  var U = { tab: 'home', who: 'Both', dedWho: 'Both', markFixed: false, label: '', msg: '', confirmDel: null, activeId: null, cmp: {}, editing: null };
   var nid = 0;
 
   function snapOf() { return M.clone({ bills: D.bills, deds: D.deds, pp: D.pp, eqRate: D.eqRate, plan: D.plan, iraYearly: D.iraYearly, fundSaved: D.fundSaved }); }
@@ -93,7 +93,10 @@
       items.forEach(function (b) {
         var box = mark ? '<input type="checkbox" data-a="billfixed" data-k="' + b.id + '" aria-label="Mark ' + esc(b.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (b.fixed ? ' checked' : '') + '>' : '';
         if (b.custom) {
-          billHtml += '<div class="row2">' + box + '<input id="billname-' + b.id + '" type="text" class="nameline" data-a="billname" data-k="' + b.id + '" placeholder="Name this line" aria-label="Name of this bill" value="' + esc(b.n) + '" style="flex:1">' +
+          var editB = !b.n || U.editing === b.id;
+          billHtml += '<div class="row2">' + box + (editB
+            ? '<input id="billname-' + b.id + '" type="text" class="nameline" data-a="billname" data-k="' + b.id + '" placeholder="Name this line" aria-label="Name of this bill" value="' + esc(b.n) + '" style="flex:1">'
+            : '<span style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '"><button class="namebtn" data-a="editname" data-k="' + b.id + '" title="Click to rename">' + esc(b.n) + '</button></span>') +
             numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed, label: 'Amount per month' }) + '</div>';
         } else {
           billHtml += '<div class="row2">' + box + '<label for="bill-' + b.id + '" style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '">' + esc(b.n) + '</label>' + numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed }) + '</div>';
@@ -111,8 +114,11 @@
       items.forEach(function (d) {
         var box = mark ? '<input type="checkbox" data-a="dedfixed" data-k="' + d.id + '" aria-label="Mark ' + esc(d.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (d.fixed ? ' checked' : '') + '>' : '';
         if (d.custom) {
-          dedHtml += '<div class="row2">' + box + '<input id="dedname-' + d.id + '" type="text" class="nameline" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1">' +
-            (dw === 'Both' ? '<button class="tag tagbtn ' + d.owner.toLowerCase() + '" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck: ' + d.owner + '. Click to switch" title="Click to switch">' + esc(d.owner) + '</button>' : '') +
+          var editD = !d.n || U.editing === d.id;
+          var ownTag = dw === 'Both' ? '<button class="tag tagbtn ' + d.owner.toLowerCase() + '" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck: ' + d.owner + '. Click to switch" title="Click to switch">' + esc(d.owner) + '</button>' : '';
+          dedHtml += '<div class="row2">' + box + (editD
+            ? '<input id="dedname-' + d.id + '" type="text" class="nameline" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1">' + ownTag
+            : '<span style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '"><button class="namebtn" data-a="editname" data-k="' + d.id + '" title="Click to rename">' + esc(d.n) + '</button>' + (ownTag ? ' ' + ownTag.replace('margin', 'margin') : '') + '</span>') +
             numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '</div>';
         } else {
           var note = d.kind === 'saving' ? 'saving' : '';
@@ -291,8 +297,8 @@
     who: function (k) { U.who = k; render(); },
     dedwho: function (k) { U.dedWho = k; render(); },
     mark: function () { U.markFixed = !U.markFixed; render(); },
-    addded: function (k) { nid += 1; D.deds.push({ id: 'x' + Date.now().toString(36) + nid, n: '', owner: U.dedWho === 'Both' ? 'Winnie' : U.dedWho, tax: k, amt: 0, fixed: false, kind: 'cost', custom: true }); changed(); },
-    addbill: function (k) { nid += 1; D.bills.push({ id: 'x' + Date.now().toString(36) + nid, g: k, n: '', amt: 0, fixed: false, custom: true }); changed(); },
+    addded: function (k) { nid += 1; U.editing = 'x' + Date.now().toString(36) + nid; D.deds.push({ id: U.editing, n: '', owner: U.dedWho === 'Both' ? 'Winnie' : U.dedWho, tax: k, amt: 0, fixed: false, kind: 'cost', custom: true }); changed(); focusName(U.editing); },
+    addbill: function (k) { nid += 1; U.editing = 'x' + Date.now().toString(36) + nid; D.bills.push({ id: U.editing, g: k, n: '', amt: 0, fixed: false, custom: true }); changed(); focusName(U.editing); },
     rmbill: function (k) { D.bills = D.bills.filter(function (x) { return x.id !== k; }); changed(); },
     rmded: function (k) { D.deds = D.deds.filter(function (x) { return x.id !== k; }); changed(); },
     preset: function (k) { D.plan = M.presetVals(M.calc(D).pool, k, D); changed(); },
@@ -321,6 +327,7 @@
     },
     // typing
     bill: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.amt = num(el.value); }); changed(); },
+    editname: function (k) { U.editing = k; render(); var el = document.getElementById('billname-' + k) || document.getElementById('dedname-' + k); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
     billname: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.n = el.value; }); changed(); },
     ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = num(el.value); }); changed(); },
     dedname: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
@@ -355,6 +362,11 @@
     if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'file') return 'change';
     return 'input';
   }
+  root.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (U.editing && el.classList && el.classList.contains('nameline') && el.value) { U.editing = null; setTimeout(render, 0); }
+  });
+  function focusName(id) { var el = document.getElementById('billname-' + id) || document.getElementById('dedname-' + id); if (el) el.focus(); }
   function isAmount(el) { return el.tagName === 'INPUT' && el.type === 'text' && el.getAttribute('inputmode') === 'decimal'; }
   // Clicking into an amount box selects what is in it, so typing replaces it instead of sitting behind a 0.
   root.addEventListener('focusin', function (e) {
