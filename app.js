@@ -95,7 +95,7 @@
     var planItems = D.plan.map(function (v, i) { return { n: m[i].n, cat: m[i].cat, amt: v }; }).filter(function (x) { return x.cat < 2 && x.amt > 0; });
     var post = M.sum(postItems, function (x) { return x.amt; }), plan = M.sum(planItems, function (x) { return x.amt; });
     var match = s.calc.ppl.Both.match / 12;
-    return { postItems: postItems, preItems: preItems, planItems: planItems, post: post, plan: plan, match: match, pre: M.sum(preItems, function (x) { return x.amt; }) + match, total: post + plan };
+    return { postItems: postItems, preItems: preItems, planItems: planItems, post: post, plan: plan, match: match, pre: M.sum(preItems, function (x) { return x.amt; }) + match, total: plan };
   }
   function tileBtn(key, label, big, small) {
     return '<button type="button" class="tile tilebtn" data-a="tile" data-k="' + key + '" aria-expanded="' + (U.tile === key) + '"' + (U.tile === key ? ' style="outline:2px solid #2563eb"' : '') + '><span class="lbl" style="display:block">' + label + '</span><span style="display:block;font-weight:600">' + big + '</span>' + (small ? '<span class="lbl" style="display:block">' + esc(small) + '</span>' : '') + '</button>';
@@ -127,10 +127,14 @@
     } else if (k === 'sav') {
       var v = savParts(s);
       h += dhead('Counted in the total');
-      v.postItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + '), after tax from paycheck', money(x.amt)); });
       v.planItems.forEach(function (x) { h += drow(x.n + ', from your Plan', money(x.amt)); });
-      if (!v.postItems.length && !v.planItems.length) h += drow('Nothing yet. Add some in Plan.', '');
+      if (!v.planItems.length) h += drow('Nothing yet. Add some in Plan.', '');
       h += drow('Saved and invested each month', money(v.total), { total: true });
+      if (v.postItems.length) {
+        h += dhead('Not counted: comes back through equity');
+        v.postItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + '), per month from paycheck', money(x.amt)); });
+        h += drow('It returns as equity, which is already in Money in and planned in the lines above.', '', { sub: true });
+      }
       if (v.pre > 0) {
         h += dhead('Also saved before tax (not in the total)');
         v.preItems.forEach(function (x) { h += drow(x.n + ' (' + x.owner + ')', money(x.amt)); });
