@@ -109,7 +109,7 @@
     });
 
     var dw = U.dedWho;
-    var dedHtml = '<h2>Taken from your paycheck</h2><div class="lbl">These come out before take-home lands, so they change take-home. They are not subtracted again after bills.</div>' +
+    var dedHtml = '<h2>Taken from your paycheck</h2><div class="lbl">These come out before take-home lands, so they change take-home. They are not subtracted again after bills.</div><div class="lbl" style="margin-top:4px"><strong>Enter each amount per month.</strong> If your stub shows a per-paycheck amount, multiply it by the number of paychecks in a month: 2 if paid twice a month, 26 ÷ 12 (about 2.17) every two weeks, 52 ÷ 12 (about 4.33) every week. The paycheck amount appears beside each line.</div>' +
       '<div role="group" aria-label="Whose deductions" style="display:flex;gap:6px;margin:10px 0 0">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('dedwho', n, { k: n, sm: true, pressed: dw === n }); }).join('') + '</div>';
     [['pre', 'Pre-tax deductions'], ['post', 'After-tax deductions']].forEach(function (g) {
       var items = D.deds.filter(function (d) { return d.tax === g[0] && (dw === 'Both' || d.owner === dw); });
@@ -121,12 +121,12 @@
           var ownTag = dw === 'Both' ? '<button class="tag tagbtn ' + d.owner.toLowerCase() + '" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck: ' + d.owner + '. Click to switch" title="Click to switch">' + esc(d.owner) + '</button>' : '';
           dedHtml += '<div class="row2">' + box + (editD
             ? '<input id="dedname-' + d.id + '" type="text" class="nameline" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1">' + ownTag
-            : '<span style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '"><button class="namebtn" data-a="editname" data-k="' + d.id + '" title="Click to rename">' + esc(d.n) + '</button>' + (ownTag ? ' ' + ownTag.replace('margin', 'margin') : '') + '</span>') +
+            : '<span style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '"><button class="namebtn" data-a="editname" data-k="' + d.id + '" title="Click to rename">' + esc(d.n) + '</button>' + (ownTag ? ' ' + ownTag : '') + perCheckNote(d) + '</span>') +
             numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '</div>';
         } else {
           var note = d.kind === 'saving' ? 'saving' : '';
           var tag = dw === 'Both' ? ' <span class="tag ' + d.owner.toLowerCase() + '">' + esc(d.owner) + '</span>' : '';
-          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + tag + (note ? ' <span class="lbl">' + note + '</span>' : '') + '</label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
+          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + tag + (note ? ' <span class="lbl">' + note + '</span>' : '') + perCheckNote(d) + '</label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
         }
       });
       dedHtml += '<button class="addlink" data-a="addded" data-k="' + g[0] + '" aria-label="Add a line to ' + g[1].toLowerCase() + '">+ Add a line</button></div>';
@@ -145,6 +145,12 @@
     var fed = Math.round(r.estParts.federal * m), soc = Math.round(r.estParts.social * m), med = Math.round(r.estParts.medicare * m), st = Math.round(r.estParts.state * m);
     var tax = fed + soc + med + st;
     return { g: g, pre: pre, post: post, fed: fed, soc: soc, med: med, st: st, tax: tax, take: g - pre - post - tax };
+  }
+  // What a monthly Budget amount is on one paycheck of the owner's schedule, so it can be matched to a paystub.
+  function perCheckNote(d) {
+    var fr = (D.pp[d.owner] && D.pp[d.owner].freq) || 24;
+    if (!d.amt || fr === 12) return '';
+    return ' <span class="lbl">' + money(d.amt * 12 / fr) + ' a paycheck</span>';
   }
   function filingFor(k) {
     var st = D.tax.status;
