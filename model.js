@@ -195,7 +195,7 @@
     var retPct = gross > 0 ? Math.round(retire / gross * 100) : 0;
     var bufGap = 6 * c.bills - d.fundSaved;
     var buffer = d.plan[2];
-    return { calc: c, cat: cat, saved: cat[0] + cat[1], left: c.moneyIn - c.bills - cat[0] - cat[1], used: used, gap: Math.round(c.pool - used), retPct: retPct, retParts: retParts, bufGap: bufGap, buffer: buffer,
+    return { calc: c, cat: cat, used: used, gap: Math.round(c.pool - used), retPct: retPct, retParts: retParts, bufGap: bufGap, buffer: buffer,
       monthsCovered: c.bills > 0 ? d.fundSaved / c.bills : 0,
       monthsToFull: bufGap <= 0 ? 0 : (buffer > 0 ? Math.ceil(bufGap / buffer) : null) };
   }
@@ -203,7 +203,7 @@
   // One column of the scenario comparison.
   function metrics(d) {
     var s = summary(d), c = s.calc;
-    return { moneyIn: c.moneyIn, bills: c.bills, pool: c.pool, left: s.left, inv: s.cat[0], sav: s.cat[1], exp: s.cat[2], gap: Math.max(0, s.gap), ret: s.retPct,
+    return { moneyIn: c.moneyIn, bills: c.bills, pool: c.pool, inv: s.cat[0], sav: s.cat[1], exp: s.cat[2], gap: Math.max(0, s.gap), ret: s.retPct,
       months: s.bufGap <= 0 ? 'Fully funded' : (s.buffer > 0 ? s.monthsToFull + ' months' : 'Never at this pace') };
   }
 
