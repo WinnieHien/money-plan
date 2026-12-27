@@ -1,0 +1,133 @@
+/* Money plan: the math. No UI, no storage. Works in the browser (window.Model) and in node (require). */
+(function (root) {
+  'use strict';
+
+  var PEOPLE = ['Winnie', 'Andrew'];
+  var MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var CATS = [{ n: 'Investments', c: '#2563eb' }, { n: 'Savings', c: '#6d4fd6' }, { n: 'Expenses', c: '#d9560f' }];
+  var SHADES = ['#2563eb', '#7da6f2', '#6d4fd6', '#a99bea', '#d9560f', '#ee9a6c', '#f4c4a8'];
+  // IRA is the first bucket. Its max comes from the yearly limit the person sets (see metaFor).
+  var META = [
+    { n: 'IRA', cat: 0, max: 1250 }, { n: 'Brokerage', cat: 0, max: 6000 },
+    { n: 'Emergency buffer', cat: 1, max: 4000 }, { n: 'Save for taxes', cat: 1, max: 3000 },
+    { n: 'Special occasions', cat: 2, max: 2000 }, { n: 'Winnie spending', cat: 2, max: 1500 }, { n: 'Andrew spending', cat: 2, max: 1500 }
+  ];
+  var PRESETS = { bal: [0.20, 0.21, 0.16, 0.14, 0.10, 0.07, 0.07], buf: [0.20, 0.07, 0.32, 0.16, 0.10, 0.07, 0.07] };
+  var RET_TARGET = 0.15;
+  // Rough placeholder until real tax logic exists. Used only when no paystub take-home is entered.
+  var PLACEHOLDER_TAX = 0.22;
+
+  function money(n) { var r = Math.round(n); return (r < 0 ? '-' : '') + '$' + Math.abs(r).toLocaleString('en-US'); }
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) + '%' : '0%'; }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function sum(arr, f) { return arr.reduce(function (s, x) { return s + (f ? f(x) : x); }, 0); }
+
+  function metaFor(d) {
+    var m = META.map(function (x) { return { n: x.n, cat: x.cat, max: x.max }; });
+    m[0].max = Math.max(0, Math.round((d.iraYearly || 0) / 12));
+    return m;
+  }
+
+  function blankBills() {
+    return [
+      ['b1', 'Home', 'Rent'], ['b2', 'Home', 'Electricity and gas'], ['b3', 'Home', 'Heating oil'], ['b4', 'Home', 'Internet'], ['b5', 'Home', 'Water'],
+      ['b6', 'Kids', 'Daycare'], ['b7', 'Kids', 'Activities'],
+      ['b8', 'Subscriptions and phone', 'Phone'], ['b9', 'Subscriptions and phone', 'Streaming and music'], ['b10', 'Subscriptions and phone', 'Gym'],
+      ['b11', 'Everyday', 'Groceries and household'], ['b12', 'Everyday', 'Cleaning'], ['b13', 'Everyday', 'Dining and fun']
+    ].map(function (a) { return { id: a[0], g: a[1], n: a[2], amt: 0, fixed: false }; });
+  }
+  function blankDeds() {
+    return [
+      ['d1', 'Medical', 'Winnie', 'pre', 'cost'], ['d2', 'Dental', 'Winnie', 'pre', 'cost'], ['d3', 'Vision', 'Winnie', 'pre', 'cost'],
+      ['d4', 'Health FSA', 'Andrew', 'pre', 'cost'], ['d5', 'Dependent care FSA', 'Winnie', 'pre', 'cost'],
+      ['d6', '401k', 'Winnie', 'pre', 'saving'], ['d7', '401k', 'Andrew', 'pre', 'saving'],
+      ['d8', 'ESPP', 'Winnie', 'post', 'saving'], ['d9', 'Life insurance', 'Andrew', 'post', 'cost']
+    ].map(function (a) { return { id: a[0], n: a[1], owner: a[2], tax: a[3], kind: a[4], amt: 0, fixed: false, custom: false }; });
+  }
+  function blankPerson() { return { gross: 0, freq: 24, net: '', match: 0, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }; }
+
+  // Everything the person types. All zeros: the structure of the sheet with none of the numbers.
+  function blankData() {
+    return { bills: blankBills(), deds: blankDeds(), pp: { Winnie: blankPerson(), Andrew: blankPerson() },
+      eqRate: 35, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 15000, fundSaved: 0, sample: false };
+  }
+
+  // Made-up numbers so a first visit shows how the app works.
+  function sampleData() {
+    var d = blankData();
+    var bills = { b1: [3200, true], b2: [118, false], b3: [215, false], b4: [70, true], b5: [45, true], b6: [2900, true], b7: [150, false], b8: [110, true], b9: [40, false], b10: [65, false], b11: [900, false], b12: [200, false], b13: [300, false] };
+    d.bills.forEach(function (b) { b.amt = bills[b.id][0]; b.fixed = bills[b.id][1]; });
+    var deds = { d1: [650, true], d2: [80, true], d3: [25, true], d4: [200, false], d5: [417, false], d6: [500, false], d7: [700, false], d8: [1100, false], d9: [60, true] };
+    d.deds.forEach(function (x) { x.amt = deds[x.id][0]; x.fixed = deds[x.id][1]; });
+    d.pp.Winnie.gross = 6250; d.pp.Winnie.match = 4000; d.pp.Winnie.eq = [0, 6000, 0, 0, 19700, 0, 0, 6000, 0, 0, 19700, 0];
+    d.pp.Andrew.gross = 5000; d.pp.Andrew.match = 3000; d.pp.Andrew.eq = [0, 0, 5000, 0, 0, 0, 0, 5000, 0, 0, 0, 0];
+    d.fundSaved = 31000;
+    d.sample = true;
+    d.plan = presetVals(calc(d).pool, 'bal', d);
+    return d;
+  }
+
+  // Money in, bills, take-home per person. d needs bills, deds, pp, eqRate.
+  function calc(d) {
+    var bills = sum(d.bills, function (b) { return b.amt; });
+    var ppl = {};
+    PEOPLE.forEach(function (k) {
+      var p = d.pp[k], freq = p.freq || 24, gross = p.gross * freq / 12;
+      var mine = d.deds.filter(function (x) { return x.owner === k; });
+      var pre = sum(mine.filter(function (x) { return x.tax === 'pre'; }), function (x) { return x.amt; });
+      var post = sum(mine.filter(function (x) { return x.tax === 'post'; }), function (x) { return x.amt; });
+      var estTax = Math.max(0, (gross - pre) * PLACEHOLDER_TAX);
+      var estTake = gross - pre - estTax - post;
+      var net = Number(p.net) || 0;
+      var actual = net > 0 ? net * freq / 12 : null;
+      var take = actual === null ? estTake : actual;
+      var eqYear = sum(p.eq);
+      ppl[k] = { gross: gross, pre: pre, post: post, tax: gross - pre - post - take, take: take, estTax: estTax, estTake: estTake, actual: actual,
+        ded: pre + post, match: p.match || 0, eq: p.eq.slice(), eqYear: eqYear };
+    });
+    var both = { gross: 0, pre: 0, post: 0, tax: 0, take: 0, ded: 0, match: 0, eqYear: 0, eq: new Array(12).fill(0) };
+    PEOPLE.forEach(function (k) {
+      ['gross', 'pre', 'post', 'tax', 'take', 'ded', 'match', 'eqYear'].forEach(function (f) { both[f] += ppl[k][f]; });
+      ppl[k].eq.forEach(function (v, i) { both.eq[i] += v; });
+    });
+    ppl.Both = both;
+    var keep = 1 - d.eqRate / 100;
+    var eqMonth = both.eqYear * keep / 12;
+    var moneyIn = both.take + eqMonth;
+    return { bills: bills, ppl: ppl, keep: keep, eqMonth: eqMonth, moneyIn: moneyIn, pool: moneyIn - bills, dedTotal: both.ded };
+  }
+
+  function presetVals(pool, key, d) {
+    var m = metaFor(d);
+    return PRESETS[key].map(function (f, i) { return clamp(Math.round(f * pool / 50) * 50, 0, m[i].max); });
+  }
+
+  // What the plan adds up to: dollars per category, what has no job yet, and the three home checks.
+  function summary(d) {
+    var c = calc(d), m = metaFor(d), cat = [0, 0, 0];
+    d.plan.forEach(function (v, i) { cat[m[i].cat] += v; });
+    var used = sum(d.plan);
+    var retire = sum(d.deds.filter(function (x) { return x.n === '401k'; }), function (x) { return x.amt; }) + c.ppl.Both.match / 12 + d.plan[0];
+    var gross = c.ppl.Both.gross;
+    var retPct = gross > 0 ? Math.round(retire / gross * 100) : 0;
+    var bufGap = 6 * c.bills - d.fundSaved;
+    var buffer = d.plan[2];
+    return { calc: c, cat: cat, used: used, gap: Math.round(c.pool - used), retPct: retPct, bufGap: bufGap, buffer: buffer,
+      monthsCovered: c.bills > 0 ? d.fundSaved / c.bills : 0,
+      monthsToFull: bufGap <= 0 ? 0 : (buffer > 0 ? Math.ceil(bufGap / buffer) : null) };
+  }
+
+  // One column of the scenario comparison.
+  function metrics(d) {
+    var s = summary(d), c = s.calc;
+    return { moneyIn: c.moneyIn, bills: c.bills, pool: c.pool, inv: s.cat[0], sav: s.cat[1], exp: s.cat[2], gap: Math.max(0, s.gap), ret: s.retPct,
+      months: s.bufGap <= 0 ? 'Fully funded' : (s.buffer > 0 ? s.monthsToFull + ' months' : 'Never at this pace') };
+  }
+
+  root.Model = { PEOPLE: PEOPLE, MONTHS: MONTHS, MONTH_NAMES: MONTH_NAMES, CATS: CATS, SHADES: SHADES, META: META, PRESETS: PRESETS, RET_TARGET: RET_TARGET,
+    PLACEHOLDER_TAX: PLACEHOLDER_TAX, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
+    blankData: blankData, sampleData: sampleData, calc: calc, presetVals: presetVals, summary: summary, metrics: metrics };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.Model;
+})(typeof window !== 'undefined' ? window : globalThis);

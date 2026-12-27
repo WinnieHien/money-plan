@@ -1,0 +1,352 @@
+/* Money plan: screens and events. State lives in D (your numbers) and U (what is on screen). */
+(function () {
+  'use strict';
+  var M = window.Model, S = window.Store, root = document.getElementById('app');
+  var money = M.money, pct = M.pct, clamp = M.clamp;
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(v) { return Math.max(0, Number(v) || 0); }
+
+  // Fill in anything an older saved copy might lack.
+  function normalize(d) {
+    var b = M.blankData();
+    if (d.iraYearly == null) d.iraYearly = b.iraYearly;
+    if (d.fundSaved == null) d.fundSaved = 0;
+    if (d.eqRate == null) d.eqRate = 35;
+    M.PEOPLE.forEach(function (k) {
+      var p = d.pp[k], z = b.pp[k];
+      if (p.match == null) p.match = 0;
+      if (!Array.isArray(p.eq) || p.eq.length !== 12) p.eq = z.eq.slice();
+      if (!p.freq) p.freq = 24;
+      if (p.net == null) p.net = '';
+    });
+    return d;
+  }
+  var D = normalize(S.loadData() || M.sampleData());
+  var SC = S.loadScenarios();
+  var U = { tab: 'home', who: 'Both', dedWho: 'Both', markFixed: false, label: '', msg: '', confirmDel: null, activeId: null, cmp: {} };
+  var nid = 0;
+
+  function snapOf() { return M.clone({ bills: D.bills, deds: D.deds, pp: D.pp, eqRate: D.eqRate, plan: D.plan, iraYearly: D.iraYearly, fundSaved: D.fundSaved }); }
+  function fullOf(snap) { var d = M.clone(snap); d.sample = false; return normalize(d); }
+  function when(t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+
+  /* ---------- small pieces ---------- */
+  function numIn(id, act, val, o) {
+    o = o || {};
+    return '<input id="' + id + '" class="' + (o.cls || 'in2') + (o.fixed ? ' fixed' : '') + '" type="number" min="0" step="' + (o.step || 10) + '" value="' + esc(val) + '" data-a="' + act + '"' + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + (o.i != null ? ' data-i="' + o.i + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>';
+  }
+  function btn(a, text, o) {
+    o = o || {};
+    return '<button class="btn' + (o.sm ? ' sm' : '') + '" data-a="' + a + '"' + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + (o.pressed != null ? ' aria-pressed="' + o.pressed + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + text + '</button>';
+  }
+  function bar(segs) { return '<div class="bar">' + segs.map(function (s) { return '<div style="flex:' + Math.max(s.flex, 0) + ';background:' + s.color + '"></div>'; }).join('') + '</div>'; }
+
+  /* ---------- screens ---------- */
+  function home() {
+    var s = M.summary(D), c = s.calc;
+    if (c.ppl.Both.gross === 0) {
+      return '<div class="card" style="padding:24px 26px"><h1 class="say">Start with what you earn, then what you owe.</h1><div class="lbl" style="font-size:15px">Add your pay and your bills and this page will tell you what is left to put to work each month.</div><div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">' + btn('goto', 'Add your paychecks', { k: 'income' }) + btn('goto', 'Add your bills', { k: 'budget' }) + '</div></div>';
+    }
+    var head = c.pool >= 0 ? 'After bills, you have ' + money(c.pool) + ' a month to put to work.' : 'Your bills are ' + money(-c.pool) + ' a month more than you bring in.';
+    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly) and ' + money(c.bills) + ' is spoken for by bills.';
+    var retOk = s.retPct >= M.RET_TARGET * 100;
+    var checks = [
+      { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.' },
+      s.bufGap <= 0 ? { t: 'Emergency fund', ok: true, head: 'Fully funded', sub: 'Six months of bills are set aside.' }
+        : { t: 'Emergency fund', ok: false, head: s.monthsCovered.toFixed(1) + ' of 6 months', sub: s.buffer > 0 ? 'Full in about ' + s.monthsToFull + ' months at ' + money(s.buffer) + ' a month.' : 'Add to the buffer in Plan to fill it.' },
+      D.plan[3] > 0 ? { t: 'Taxes', ok: true, head: 'Covered', sub: money(D.plan[3]) + ' a month set aside.' } : { t: 'Taxes', ok: false, head: 'Nothing set aside', sub: 'Add some in Plan so April holds no surprise.' }
+    ];
+    var segs = M.CATS.map(function (k, i) { return { flex: s.cat[i], color: k.c }; });
+    if (s.gap > 0) segs.push({ flex: s.gap, color: '#d6d0c6' });
+    var note = s.gap === 0 ? ['Every dollar has a job', 'good'] : s.gap > 0 ? [money(s.gap) + ' has no job yet', ''] : [money(-s.gap) + ' more than you have', 'warn'];
+    return '<div class="card" style="padding:24px 26px"><div class="lbl">Each month</div><h1 class="say">' + esc(head) + '</h1><div style="font-size:15px;color:var(--muted)">' + esc(sub) + '</div></div>' +
+      '<div class="grid3" style="margin-bottom:12px">' + checks.map(function (k) {
+        return '<div class="card" style="margin:0"><div style="font-size:13px;font-weight:600" class="' + (k.ok ? 'good' : 'warn') + '">' + k.t + '</div><div style="font-size:17px;font-weight:600;margin-top:4px">' + esc(k.head) + '</div><div class="lbl">' + esc(k.sub) + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:10px">Your plan for the ' + money(c.pool) + '</div>' + bar(segs) +
+      '<div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px">' + M.CATS.map(function (k, i) { return '<span><span class="sw" style="background:' + k.c + '"></span>' + k.n + ' ' + money(s.cat[i]) + ' (' + pct(s.cat[i], c.pool) + ')</span>'; }).join('') + '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px"><div style="font-size:14px;font-weight:600" class="' + note[1] + '">' + esc(note[0]) + '</div>' + btn('goto', 'Adjust the plan', { k: 'plan' }) + '</div></div>';
+  }
+
+  function budget() {
+    var s = M.summary(D), c = s.calc, mark = U.markFixed;
+    var billsCtrl = M.sum(D.bills.filter(function (b) { return !b.fixed; }), function (b) { return b.amt; });
+    var dedsCtrl = M.sum(D.deds.filter(function (d) { return !d.fixed; }), function (d) { return d.amt; });
+    var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
+      '<div><div class="lbl">Left to put to work</div><div style="font-size:28px;font-weight:700" class="' + (c.pool >= 0 ? 'good' : 'warn') + '">' + money(c.pool) + '</div></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;flex:1;min-width:300px;max-width:560px">' +
+      '<div class="tile"><div class="lbl">Money in</div><div style="font-weight:600">' + money(c.moneyIn) + '</div></div>' +
+      '<div class="tile"><div class="lbl">Bills</div><div style="font-weight:600">' + money(c.bills) + '</div><div class="lbl">' + money(billsCtrl) + ' in your control</div></div>' +
+      '<div class="tile"><div class="lbl">From paychecks</div><div style="font-weight:600">' + money(c.dedTotal) + '</div><div class="lbl">' + money(dedsCtrl) + ' in your control</div></div></div>' +
+      btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' +
+      '<div class="lbl" style="margin-top:8px">' + (mark ? 'Tick what you cannot change. Those go grey so you can focus on what is still yours to decide.' : 'Grey numbers are marked fixed. Use Mark as fixed to change which ones.') + '</div></div>';
+
+    var billHtml = '<h2>Bills</h2>';
+    ['Home', 'Kids', 'Subscriptions and phone', 'Everyday'].forEach(function (g) {
+      var items = D.bills.filter(function (b) { return b.g === g; });
+      billHtml += '<div style="display:flex;justify-content:space-between;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + esc(g) + '</span><span>' + money(M.sum(items, function (b) { return b.amt; })) + '</span></div>';
+      items.forEach(function (b) {
+        billHtml += '<div class="row2">' + (mark ? '<input type="checkbox" data-a="billfixed" data-k="' + b.id + '" aria-label="Mark ' + esc(b.n) + ' as fixed" style="width:20px;height:20px"' + (b.fixed ? ' checked' : '') + '>' : '') +
+          '<label for="bill-' + b.id + '" style="flex:1" class="' + (b.fixed ? 'fixedtxt' : '') + '">' + esc(b.n) + '</label>' + numIn('bill-' + b.id, 'bill', b.amt, { k: b.id, fixed: b.fixed }) + '</div>';
+      });
+    });
+
+    var dw = U.dedWho;
+    var dedHtml = '<h2>Taken from your paycheck</h2><div class="lbl">These come out before take-home lands, so they change take-home. They are not subtracted again after bills.</div>' +
+      '<div role="group" aria-label="Whose deductions" style="display:flex;gap:6px;margin:10px 0 0">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('dedwho', n, { k: n, sm: true, pressed: dw === n }); }).join('') + '</div>';
+    [['pre', 'Pre-tax deductions'], ['post', 'After-tax deductions']].forEach(function (g) {
+      var items = D.deds.filter(function (d) { return d.tax === g[0] && (dw === 'Both' || d.owner === dw); });
+      dedHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;font-weight:600;font-size:14px"><span>' + g[1] + '</span><span style="display:flex;align-items:center;gap:8px">' + money(M.sum(items, function (d) { return d.amt; })) +
+        '<button class="btn sm" data-a="addded" data-k="' + g[0] + '" aria-label="Add a line to ' + g[1].toLowerCase() + '" style="padding:2px 12px;font-size:18px;line-height:1">+</button></span></div>';
+      items.forEach(function (d) {
+        var box = mark ? '<input type="checkbox" data-a="dedfixed" data-k="' + d.id + '" aria-label="Mark ' + esc(d.n || 'this line') + ' as fixed" style="width:20px;height:20px"' + (d.fixed ? ' checked' : '') + '>' : '';
+        if (d.custom) {
+          dedHtml += '<div class="row2">' + box + '<input id="dedname-' + d.id + '" type="text" class="in2" data-a="dedname" data-k="' + d.id + '" placeholder="Name this line" aria-label="Name of this deduction" value="' + esc(d.n) + '" style="flex:1;width:auto;min-width:80px;text-align:left">' +
+            '<select class="in2" data-a="dedowner" data-k="' + d.id + '" aria-label="Whose paycheck" style="width:92px">' + M.PEOPLE.map(function (n) { return '<option' + (d.owner === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
+            numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed, label: 'Amount per month' }) + '<button class="btn sm" data-a="rmded" data-k="' + d.id + '" aria-label="Remove this line" style="padding:2px 10px">&times;</button></div>';
+        } else {
+          var note = [dw === 'Both' ? d.owner : '', d.kind === 'saving' ? 'saving' : ''].filter(Boolean).join(' · ');
+          dedHtml += '<div class="row2">' + box + '<label for="ded-' + d.id + '" style="flex:1" class="' + (d.fixed ? 'fixedtxt' : '') + '">' + esc(d.n) + ' <span class="lbl">' + esc(note) + '</span></label>' + numIn('ded-' + d.id, 'ded', d.amt, { k: d.id, fixed: d.fixed }) + '</div>';
+        }
+      });
+    });
+    var shown = D.deds.filter(function (d) { return dw === 'Both' || d.owner === dw; });
+    var costs = M.sum(shown.filter(function (d) { return d.kind !== 'saving'; }), function (d) { return d.amt; });
+    var sav = M.sum(shown.filter(function (d) { return d.kind === 'saving'; }), function (d) { return d.amt; });
+    dedHtml += '<div style="font-size:13px;padding-top:10px">' + (dw === 'Both' ? 'Of what comes out of your paychecks' : 'Of what comes out of ' + dw + '\'s paychecks') + ', ' + money(costs) + ' is cost and ' + money(sav) + ' is saving.</div>' +
+      '<div class="lbl" style="padding-top:2px">Pre-tax comes out before income tax, so $100 costs you less than $100 of take-home.</div>';
+    return top + '<div class="cols2"><div class="card" style="padding:8px 18px 12px;margin:0">' + billHtml + '</div><div class="card" style="padding:8px 18px 12px;margin:0">' + dedHtml + '</div></div>';
+  }
+
+  function income() {
+    var c = M.calc(D), who = U.who, p = c.ppl[who];
+    var people = who === 'Both' ? M.PEOPLE : [who];
+    var eqNet = p.eqYear * c.keep, maxEq = Math.max.apply(null, p.eq.concat([1]));
+    var h = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + ['Winnie', 'Andrew', 'Both'].map(function (n) { return btn('who', n, { k: n, pressed: who === n }); }).join('') + '</div>';
+
+    h += '<div class="card"><div style="font-size:15px;font-weight:600">Set up your paycheck</div><div class="lbl" style="margin-bottom:10px">Enter your gross pay. Deductions come from the Budget page. Add what your paystub actually paid out to see how close our estimate is.</div><div class="cols2">';
+    people.forEach(function (k) {
+      var pp = D.pp[k], r = c.ppl[k], f = 12 / pp.freq, est = r.estTake * f, act = Number(pp.net) || 0, diff = est - act;
+      var mt = 'Add your paystub take-home to compare.', mc = 'background:#eeebe6;color:#4a453e';
+      if (act > 0) {
+        if (Math.abs(diff) <= 50) { mt = 'Close match: our estimate is within ' + money(Math.abs(diff)) + ' of your paystub.'; mc = 'background:#e3f4e8;color:#1f6b37'; }
+        else { mt = 'Our estimate is ' + money(Math.abs(diff)) + (diff > 0 ? ' higher' : ' lower') + ' than your paystub. Real tax logic comes later; the plan uses your paystub number.'; mc = 'background:#fdf0d8;color:#7a4700'; }
+      }
+      h += '<div class="tile" style="padding:14px"><div style="font-weight:600;margin-bottom:8px">' + k + '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px">' +
+        '<label for="gross-' + k + '">Gross pay per paycheck</label>' + numIn('gross-' + k, 'gross', pp.gross, { cls: 'in', k: k, step: 50 }) +
+        '<label for="freq-' + k + '">Paid</label><select id="freq-' + k + '" class="in" data-a="freq" data-k="' + k + '">' + [['24', 'Twice a month'], ['26', 'Every two weeks'], ['12', 'Monthly']].map(function (o) { return '<option value="' + o[0] + '"' + (String(pp.freq) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<label for="match-' + k + '">Employer 401k match per year</label>' + numIn('match-' + k, 'match', pp.match, { cls: 'in', k: k, step: 100 }) + '</div>' +
+        '<div style="margin-top:12px;padding-top:8px;border-top:1px solid #e0dad0;font-size:14px;display:grid;gap:4px">' +
+        '<div style="display:flex;justify-content:space-between"><span>Gross pay</span><span>' + money(pp.gross) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>Pre-tax deductions <span class="lbl">from Budget</span></span><span>- ' + money(r.pre * f) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>After-tax deductions <span class="lbl">from Budget</span></span><span>- ' + money(r.post * f) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>Taxes <span class="lbl">placeholder estimate</span></span><span>- ' + money(r.estTax * f) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #e0dad0;padding-top:4px"><span>Estimated take-home</span><span>' + money(est) + '</span></div></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;margin-top:12px"><label for="net-' + k + '">Actual take-home on your paystub</label>' + numIn('net-' + k, 'net', pp.net, { cls: 'in', k: k, ph: 'Amount' }) + '</div>' +
+        '<div aria-live="polite" style="margin-top:10px;font-size:13px;font-weight:600;padding:8px 10px;border-radius:9px;' + mc + '">' + esc(mt) + '</div>' +
+        '<div style="margin-top:8px;font-size:14px"><strong>' + money(r.take) + '</strong> a month goes into your plan.</div></div>';
+    });
+    h += '</div><div class="lbl" style="margin-top:10px">Taxes use a rough placeholder (about 22% of pay after pre-tax deductions) until we build real tax logic. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
+
+    h += '<div class="grid3" style="margin-bottom:12px">' +
+      '<div class="card" style="margin:0"><div class="lbl">Paychecks, take-home</div><div class="num">' + money(p.take) + '</div><div class="lbl">per month</div></div>' +
+      '<div class="card" style="margin:0"><div class="lbl">Equity you can plan with</div><div class="num">' + money(eqNet / 12) + '</div><div class="lbl">per month, spread evenly</div></div>' +
+      '<div class="card" style="margin:0"><div class="lbl">Employer 401k match</div><div class="num">' + money(p.match) + '</div><div class="lbl">per year, goes to retirement</div></div></div>';
+
+    h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:10px">How a paycheck gets to take-home, per month</div>' +
+      bar([{ flex: p.take, color: '#2563eb' }, { flex: p.ded, color: '#6d4fd6' }, { flex: Math.max(p.tax, 0), color: '#8a847b' }]) +
+      '<div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px"><span><span class="sw" style="background:#2563eb"></span>Take-home ' + money(p.take) + '</span><span><span class="sw" style="background:#6d4fd6"></span>Deductions ' + money(p.ded) + '</span><span><span class="sw" style="background:#8a847b"></span>Income tax ' + money(p.tax) + '</span><span>Pay before anything ' + money(p.gross) + '</span></div></div>';
+
+    h += '<div class="card"><div style="font-size:15px;font-weight:600">Equity: ESPP and stock vesting</div><div class="lbl" style="margin-bottom:12px">It arrives in lumps, so most months have none. We spread it evenly so your plan stays steady. Enter what you expect in each month.</div>' +
+      '<div style="display:flex;align-items:flex-end;gap:6px;height:130px;border-bottom:1px solid #cfc8bd">' + p.eq.map(function (v, i) { return '<div title="' + M.MONTH_NAMES[i] + ' ' + money(v) + '" style="flex:1;height:' + (v ? Math.max(8, Math.round(v / maxEq * 120)) : 3) + 'px;background:' + (v ? '#0f9d7a' : '#d6d0c6') + ';border-radius:3px 3px 0 0"></div>'; }).join('') + '</div>' +
+      '<div class="lbl" style="display:flex;gap:6px;margin-top:4px">' + M.MONTHS.map(function (m) { return '<div style="flex:1;text-align:center">' + m + '</div>'; }).join('') + '</div>';
+    people.forEach(function (k) {
+      h += '<div style="margin-top:14px;font-size:14px;font-weight:600">' + k + ' equity by month</div><div class="eqgrid">' + D.pp[k].eq.map(function (v, i) {
+        return '<div><label for="eq-' + k + '-' + i + '">' + M.MONTHS[i] + '</label>' + numIn('eq-' + k + '-' + i, 'eq', v, { cls: '', k: k, i: i, step: 100, label: k + ' equity in ' + M.MONTH_NAMES[i] }) + '</div>';
+      }).join('') + '</div>';
+    });
+    h += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px;font-size:15px"><label for="eqrate" style="width:150px">Set aside for tax</label><input id="eqrate" type="range" min="20" max="50" step="1" value="' + D.eqRate + '" data-a="eqrate" style="flex:1"><span style="width:50px;text-align:right;font-weight:600">' + D.eqRate + '%</span></div>' +
+      '<div aria-live="polite" class="tile" style="margin-top:12px;font-size:14px">' + (p.eqYear ? 'Equity this year ' + money(p.eqYear) + '. After a ' + D.eqRate + '% tax set-aside, ' + money(eqNet) + ' is yours to plan with, about ' + money(eqNet / 12) + ' a month. Your biggest month brings in ' + money(maxEq * c.keep) + '.' : 'No equity entered for this person yet.') + '</div></div>';
+    return h;
+  }
+
+  function plan() {
+    var s = M.summary(D), c = s.calc, meta = M.metaFor(D), gap = s.gap;
+    var segs = M.CATS.map(function (k, i) { return { flex: s.cat[i], color: k.c }; });
+    if (gap > 0) segs.push({ flex: gap, color: '#d6d0c6' });
+    var badge = c.pool === 0 && s.used === 0 ? ['Nothing to plan yet', '#eeebe6', '#4a453e'] : gap === 0 ? ['Every dollar has a job', '#e3f4e8', '#1f6b37'] : gap > 0 ? [money(gap) + ' has no job yet', '#eeebe6', '#4a453e'] : [money(-gap) + ' more than you have', '#fdf0d8', '#7a4700'];
+    var h = '<div class="card"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px"><div><div class="lbl">To put to work each month</div><div style="font-size:30px;font-weight:700">' + money(c.pool) + '</div></div>' +
+      '<div aria-live="polite" style="font-size:14px;font-weight:600;padding:7px 12px;border-radius:9px;background:' + badge[1] + ';color:' + badge[2] + '">' + esc(badge[0]) + '</div></div>' +
+      '<div style="margin-top:14px">' + bar(segs) + '</div><div class="grid3" style="margin-top:12px">' + M.CATS.map(function (k, i) { return '<div class="tile"><div class="lbl"><span class="sw" style="background:' + k.c + '"></span>' + k.n + '</div><div class="num">' + money(s.cat[i]) + '</div><div class="lbl">' + pct(s.cat[i], c.pool) + ' of the total</div></div>'; }).join('') + '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px"><span class="lbl">Start from</span>' + btn('preset', 'Balanced', { k: 'bal' }) + btn('preset', 'Buffer first', { k: 'buf' }) + (gap > 0 ? btn('fillbrok', 'Put the rest in Brokerage') : '') + '</div></div>';
+    M.CATS.forEach(function (k, ci) {
+      h += '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 4px 6px;font-size:16px;font-weight:600"><span><span class="sw" style="width:11px;height:11px;border-radius:3px;margin-right:8px;background:' + k.c + '"></span>' + k.n + '</span><span>' + money(s.cat[ci]) + ' a month <span class="lbl" style="font-weight:400">' + pct(s.cat[ci], c.pool) + '</span></span></div>';
+      meta.forEach(function (m, i) {
+        if (m.cat !== ci) return;
+        var v = D.plan[i];
+        var why = [
+          v >= m.max && m.max > 0 ? 'At your yearly limit, so extra goes elsewhere.' : 'Retirement savings with tax benefits. About ' + money(v * 12) + ' a year.',
+          'Flexible investing, no limit. About ' + money(v * 12) + ' a year.',
+          s.bufGap <= 0 ? 'Already fully funded.' : (v ? 'Full 6-month fund in about ' + Math.ceil(s.bufGap / v) + ' months.' : 'Nothing going in, so the fund will not fill.'),
+          'Set aside so April holds no surprise. ' + money(v * 12) + ' a year.',
+          'About ' + money(v * 12) + ' a year for gifts, trips and big days.',
+          'Yours to spend, no questions asked.',
+          'Andrew\'s to spend, no questions asked.'
+        ][i];
+        h += '<div class="card" style="padding:12px 18px;margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><label for="plan-' + i + '" style="width:150px;font-size:15px"><span class="sw" style="background:' + M.SHADES[i] + '"></span>' + m.n + '</label>' +
+          '<input id="plan-' + i + '" type="range" min="0" max="' + m.max + '" step="50" value="' + v + '" data-a="plan" data-i="' + i + '"><span style="width:76px;text-align:right;font-weight:600">' + money(v) + '</span></div><div class="lbl" style="margin-top:2px">' + esc(why) + '</div></div>';
+      });
+    });
+    h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:8px">Your limits</div><div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;max-width:520px">' +
+      '<label for="ira">IRA limit for both of you, per year</label>' + numIn('ira', 'ira', D.iraYearly, { cls: 'in', step: 500 }) +
+      '<label for="fund">Emergency fund saved so far</label>' + numIn('fund', 'fund', D.fundSaved, { cls: 'in', step: 500 }) + '</div><div class="lbl" style="margin-top:8px">Check the current year\'s IRA limit and enter it here. The emergency fund target is six months of your bills.</div></div>';
+    return h;
+  }
+
+  function scenarios() {
+    var active = SC.find(function (x) { return x.id === U.activeId; });
+    var h = '<div class="card"><div style="font-size:15px;font-weight:600">Save these numbers as a scenario</div><div class="lbl" style="margin:2px 0 10px">Try a change, like a raise, a new daycare cost or a different savings split. Save it, then compare it with other scenarios. Saved only in this browser.</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px"><input id="label" type="text" class="in" data-a="label" aria-label="Scenario name" placeholder="Name, e.g. After raise" value="' + esc(U.label) + '" style="flex:1;min-width:200px;text-align:left">' + btn('savescen', 'Save current numbers') + '</div>' +
+      '<div aria-live="polite" class="lbl" style="margin-top:8px;color:var(--ink)">' + esc(U.msg) + '</div></div>';
+    h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:4px">Saved scenarios</div>' + (SC.length ? '' : '<div class="lbl">Nothing saved yet. Change some numbers on any tab, then save them here.</div>');
+    SC.forEach(function (x) {
+      h += '<div class="row2" style="padding:8px 0;flex-wrap:wrap"><input type="checkbox" data-a="cmp" data-k="' + x.id + '" aria-label="Compare ' + esc(x.label) + '" style="width:20px;height:20px"' + (U.cmp[x.id] ? ' checked' : '') + '>' +
+        '<span style="flex:1;min-width:150px"><strong>' + esc(x.label) + '</strong> <span class="lbl">' + when(x.ts) + '</span> ' + (x.id === U.activeId ? '<span class="pill" style="background:#e8f0fe;color:#1d4ed8">Open now</span>' : '') + '</span>' +
+        (U.confirmDel === x.id ? '<span style="display:flex;align-items:center;gap:6px"><span class="lbl">Delete this scenario?</span>' + btn('dodel', 'Delete', { k: x.id, sm: true }) + btn('keepdel', 'Keep', { sm: true }) + '</span>'
+          : '<span style="display:flex;gap:6px">' + btn('openscen', 'Open', { k: x.id, sm: true }) + btn('updscen', 'Update', { k: x.id, sm: true }) + btn('askdel', 'Delete', { k: x.id, sm: true }) + '</span>') + '</div>';
+    });
+    h += '</div>';
+    var cols = [{ head: 'Current numbers', sub: 'as on screen now', m: M.metrics(D), cur: true }].concat(SC.filter(function (x) { return U.cmp[x.id]; }).map(function (x) { return { head: x.label, sub: when(x.ts), m: M.metrics(fullOf(x.snap)), cur: false }; }));
+    var rows = [['Money in', 'moneyIn', 'money'], ['Bills', 'bills', 'money'], ['Left to put to work', 'pool', 'money'], ['Investments', 'inv', 'money'], ['Savings', 'sav', 'money'], ['Expenses', 'exp', 'money'], ['No job yet', 'gap', 'money'], ['Retirement saving, share of pay', 'ret', 'pct'], ['Emergency fund full in', 'months', 'text']];
+    var cells = '<div></div>' + cols.map(function (cl) { return '<div style="font-weight:700;background:var(--tile)">' + esc(cl.head) + '<div class="lbl" style="font-weight:400;font-size:12px">' + esc(cl.sub) + '</div></div>'; }).join('');
+    rows.forEach(function (r) {
+      cells += '<div style="font-weight:600">' + r[0] + '</div>';
+      cols.forEach(function (cl) {
+        var v = cl.m[r[1]], cur = cols[0].m[r[1]];
+        var text = r[2] === 'money' ? money(v) : r[2] === 'pct' ? v + '%' : v, sub = '', col = 'var(--muted)';
+        if (!cl.cur && r[2] !== 'text') {
+          var d = v - cur;
+          sub = d === 0 ? 'Same as current' : (d > 0 ? '+' : '-') + (r[2] === 'pct' ? Math.abs(d) + ' pts' : money(Math.abs(d))) + ' vs current';
+          if (r[1] === 'pool' && d !== 0) col = d > 0 ? 'var(--good)' : 'var(--warn)';
+        }
+        cells += '<div style="font-weight:' + (r[1] === 'pool' ? 700 : 400) + ';' + (cl.cur ? 'background:var(--bg)' : '') + '">' + esc(text) + '<div style="font-size:12px;font-weight:400;color:' + col + '">' + esc(sub) + '</div></div>';
+      });
+    });
+    h += '<div class="card" style="overflow-x:auto"><div style="font-size:15px;font-weight:600">Compare</div><div class="lbl" style="margin:2px 0 8px">' + (cols.length > 1 ? 'Your current numbers on the left, then each ticked scenario with how it differs.' : 'Tick one or more saved scenarios to compare them with your current numbers.') + '</div><div class="cmp" style="grid-template-columns:190px repeat(' + cols.length + ',minmax(130px,1fr))">' + cells + '</div></div>';
+    h += '<div class="card"><div style="font-size:15px;font-weight:600">Backup</div><div class="lbl" style="margin:2px 0 10px">Your numbers and scenarios live in this browser only. Download a backup to keep them or move them to another device.</div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' + btn('export', 'Download backup') +
+      '<label class="btn" style="display:inline-flex;align-items:center">Import backup<input type="file" accept=".json,application/json" data-a="import" id="import" hidden></label>' + btn('clearall', 'Clear all my numbers') + '</div></div>';
+    return h;
+  }
+
+  function page() {
+    var active = SC.find(function (x) { return x.id === U.activeId; });
+    var dirty = active && JSON.stringify(active.snap) !== JSON.stringify(snapOf());
+    var note = active ? 'Scenario: ' + active.label + (dirty ? ', with unsaved changes.' : '.') : (SC.length ? 'No scenario open.' : 'Save scenarios from the Scenarios tab.');
+    var tabs = [['home', 'Home'], ['budget', 'Budget'], ['income', 'Paychecks and equity'], ['plan', 'Plan'], ['scenarios', 'Scenarios']];
+    var body = { home: home, budget: budget, income: income, plan: plan, scenarios: scenarios }[U.tab]();
+    var width = (U.tab === 'budget' || U.tab === 'scenarios') ? 1040 : 820;
+    return '<div class="wrap"><div class="head"><div><div class="brand">Money plan</div><div class="lbl">Your numbers stay in this browser. ' + esc(note) + '</div></div>' +
+      '<nav class="tabs" aria-label="Screens">' + tabs.map(function (t) { return '<button class="tab" data-a="tab" data-k="' + t[0] + '" aria-pressed="' + (U.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</nav></div>' +
+      (D.sample ? '<div class="banner"><span>These are sample numbers so you can see how it works. Replace them with yours.</span><span style="display:flex;gap:8px">' + btn('clearall', 'Clear and start with mine') + btn('hidesample', 'Keep exploring') + '</span></div>' : '') +
+      '<div class="content" style="max-width:' + width + 'px">' + body + '</div></div>';
+  }
+
+  /* ---------- drawing, keeping the cursor where it was ---------- */
+  function render() {
+    var ae = document.activeElement, keep = null;
+    if (ae && ae.id && root.contains(ae)) keep = { id: ae.id, val: ae.value, type: ae.type, ss: ae.selectionStart, se: ae.selectionEnd };
+    var y = window.scrollY;
+    root.innerHTML = page();
+    window.scrollTo(0, y);
+    if (keep) {
+      var el = document.getElementById(keep.id);
+      if (el) {
+        el.focus();
+        if (keep.type === 'number' || keep.type === 'text') { el.value = keep.val; try { el.setSelectionRange(keep.ss, keep.se); } catch (e) { /* number inputs have no cursor */ } }
+      }
+    }
+  }
+  function changed() { S.saveData(D); render(); }
+  function saveScen() { S.saveScenarios(SC); }
+
+  /* ---------- events ---------- */
+  var H = {
+    // buttons
+    tab: function (k) { U.tab = k; render(); window.scrollTo(0, 0); },
+    goto: function (k) { U.tab = k; render(); window.scrollTo(0, 0); },
+    who: function (k) { U.who = k; render(); },
+    dedwho: function (k) { U.dedWho = k; render(); },
+    mark: function () { U.markFixed = !U.markFixed; render(); },
+    addded: function (k) { nid += 1; D.deds.push({ id: 'x' + Date.now().toString(36) + nid, n: '', owner: U.dedWho === 'Both' ? 'Winnie' : U.dedWho, tax: k, amt: 0, fixed: false, kind: 'cost', custom: true }); changed(); },
+    rmded: function (k) { D.deds = D.deds.filter(function (x) { return x.id !== k; }); changed(); },
+    preset: function (k) { D.plan = M.presetVals(M.calc(D).pool, k, D); changed(); },
+    fillbrok: function () { var s = M.summary(D); D.plan[1] = Math.min(M.metaFor(D)[1].max, D.plan[1] + Math.max(0, s.gap)); changed(); },
+    hidesample: function () { D.sample = false; changed(); },
+    clearall: function () { if (!window.confirm('Clear every number and start with a blank plan? Your saved scenarios are kept.')) return; D = M.blankData(); U.activeId = null; changed(); },
+    savescen: function () {
+      var l = U.label.trim();
+      if (!l) { U.msg = 'Give the scenario a name first.'; render(); return; }
+      var ex = SC.find(function (x) { return x.label.toLowerCase() === l.toLowerCase(); });
+      if (ex) { ex.snap = snapOf(); ex.ts = Date.now(); U.activeId = ex.id; U.cmp[ex.id] = true; U.msg = '"' + ex.label + '" already existed, so I updated it with your current numbers.'; }
+      else { var id = 's' + Date.now().toString(36); SC.push({ id: id, label: l, ts: Date.now(), snap: snapOf() }); U.activeId = id; U.cmp[id] = true; U.msg = 'Saved "' + l + '".'; }
+      U.label = ''; saveScen(); render();
+    },
+    openscen: function (k) { var x = SC.find(function (y) { return y.id === k; }); D = fullOf(x.snap); U.activeId = k; U.msg = 'Opened "' + x.label + '". Change numbers, then press Update to keep them.'; changed(); },
+    updscen: function (k) { var x = SC.find(function (y) { return y.id === k; }); x.snap = snapOf(); x.ts = Date.now(); U.activeId = k; U.msg = 'Updated "' + x.label + '" with your current numbers.'; saveScen(); render(); },
+    askdel: function (k) { U.confirmDel = k; render(); },
+    keepdel: function () { U.confirmDel = null; render(); },
+    dodel: function (k) { var x = SC.find(function (y) { return y.id === k; }); SC = SC.filter(function (y) { return y.id !== k; }); U.confirmDel = null; if (U.activeId === k) U.activeId = null; U.msg = 'Deleted "' + x.label + '".'; saveScen(); render(); },
+    export: function () {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([S.exportAll(D, SC)], { type: 'application/json' }));
+      a.download = 'money-plan-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      U.msg = 'Backup downloaded.'; render();
+    },
+    // typing
+    bill: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.amt = num(el.value); }); changed(); },
+    ded: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.amt = num(el.value); }); changed(); },
+    dedname: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.n = el.value; }); changed(); },
+    gross: function (k, el) { D.pp[k].gross = num(el.value); changed(); },
+    net: function (k, el) { D.pp[k].net = el.value === '' ? '' : num(el.value); changed(); },
+    match: function (k, el) { D.pp[k].match = num(el.value); changed(); },
+    eq: function (k, el) { D.pp[k].eq[Number(el.dataset.i)] = num(el.value); changed(); },
+    eqrate: function (k, el) { D.eqRate = clamp(Number(el.value) || 35, 20, 50); changed(); },
+    plan: function (k, el) { var i = Number(el.dataset.i); D.plan[i] = Math.min(M.metaFor(D)[i].max, num(el.value)); changed(); },
+    ira: function (k, el) { D.iraYearly = num(el.value); D.plan[0] = Math.min(D.plan[0], M.metaFor(D)[0].max); changed(); },
+    fund: function (k, el) { D.fundSaved = num(el.value); changed(); },
+    label: function (k, el) { U.label = el.value; },
+    // ticks, menus, files
+    billfixed: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.fixed = el.checked; }); changed(); },
+    dedfixed: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.fixed = el.checked; }); changed(); },
+    dedowner: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.owner = el.value; }); changed(); },
+    freq: function (k, el) { D.pp[k].freq = Number(el.value) || 24; changed(); },
+    cmp: function (k, el) { U.cmp[k] = el.checked; render(); },
+    import: function (k, el) {
+      var f = el.files && el.files[0]; if (!f) return;
+      f.text().then(function (txt) {
+        var b = S.parseBackup(txt);
+        if (!b) { U.msg = 'That file is not a backup from this app.'; render(); return; }
+        D = normalize(b.data); var n = 0;
+        b.scenarios.forEach(function (x) { if (!SC.some(function (y) { return y.id === x.id; })) { SC.push(x); n++; } });
+        U.activeId = null; saveScen(); U.msg = 'Backup restored. ' + n + ' new scenario' + (n === 1 ? '' : 's') + ' added.'; changed();
+      });
+    }
+  };
+  function kindOf(el) {
+    if (el.tagName === 'BUTTON') return 'click';
+    if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'file') return 'change';
+    return 'input';
+  }
+  function handle(e) {
+    var el = e.target.closest ? e.target.closest('[data-a]') : null;
+    if (!el || e.type !== kindOf(el)) return;
+    var fn = H[el.dataset.a]; if (fn) fn(el.dataset.k, el);
+  }
+  ['click', 'input', 'change'].forEach(function (t) { root.addEventListener(t, handle); });
+  root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'label') H.savescen(); });
+
+  render();
+})();
