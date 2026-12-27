@@ -62,7 +62,7 @@
     var checks = [
       { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.' },
       s.bufGap <= 0 ? { t: 'Emergency fund', ok: true, head: 'Fully funded', sub: 'Six months of bills are set aside.' }
-        : { t: 'Emergency fund', ok: false, head: s.monthsCovered.toFixed(1) + ' of 6 months', sub: s.buffer > 0 ? 'Full in about ' + s.monthsToFull + ' months at ' + money(s.buffer) + ' a month.' : 'Add to the buffer in Plan to fill it.' },
+        : { t: 'Emergency fund', ok: false, head: s.monthsCovered.toFixed(1) + ' of 6 months', sub: s.buffer > 0 ? 'Full in about ' + s.monthsToFull + ' months at ' + money(s.buffer) + ' a month of core savings.' : 'Add to Core savings in Plan to fill it.' },
       D.plan[3] > 0 ? { t: 'Taxes', ok: true, head: 'Covered', sub: money(D.plan[3]) + ' a month set aside.' } : { t: 'Taxes', ok: false, head: 'Nothing set aside', sub: 'Add some in Plan so April holds no surprise.' }
     ];
     var segs = M.CATS.map(function (k, i) { return { flex: s.cat[i], color: k.c }; });
@@ -256,7 +256,7 @@
         var why = [
           v >= m.max && m.max > 0 ? 'At your yearly limit, so extra goes elsewhere.' : 'Retirement savings with tax benefits. About ' + money(v * 12) + ' a year.',
           'Flexible investing, no limit. About ' + money(v * 12) + ' a year.',
-          s.bufGap <= 0 ? 'Already fully funded.' : (v ? 'Full 6-month fund in about ' + Math.ceil(s.bufGap / v) + ' months.' : 'Nothing going in, so the fund will not fill.'),
+          'Everyday savings for a cushion and short-term goals. About ' + money(v * 12) + ' a year. ' + (s.bufGap <= 0 ? 'Your 6-month emergency fund is already full.' : (v ? 'It also fills your 6-month emergency fund in about ' + Math.ceil(s.bufGap / v) + ' months.' : 'Add some to start filling your 6-month emergency fund.')),
           'Set aside so April holds no surprise. ' + money(v * 12) + ' a year.',
           'About ' + money(v * 12) + ' a year for gifts, trips and big days.',
           'Yours to spend, no questions asked.',

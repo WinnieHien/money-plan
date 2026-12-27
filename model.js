@@ -10,7 +10,7 @@
   // IRA is the first bucket. Its max comes from the yearly limit the person sets (see metaFor).
   var META = [
     { n: 'IRA', cat: 0, max: 1250 }, { n: 'Brokerage', cat: 0, max: 6000 },
-    { n: 'Emergency buffer', cat: 1, max: 4000 }, { n: 'Save for taxes', cat: 1, max: 3000 },
+    { n: 'Core savings', cat: 1, max: 4000 }, { n: 'Save for taxes', cat: 1, max: 3000 },
     { n: 'Special occasions', cat: 2, max: 2000 }, { n: 'Winnie spending', cat: 2, max: 1500 }, { n: 'Andrew spending', cat: 2, max: 1500 }
   ];
   var PRESETS = { bal: [0.20, 0.21, 0.16, 0.14, 0.10, 0.07, 0.07], buf: [0.20, 0.07, 0.32, 0.16, 0.10, 0.07, 0.07] };
