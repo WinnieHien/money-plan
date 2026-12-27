@@ -58,7 +58,7 @@
       return '<div class="card" style="padding:24px 26px"><h1 class="say">Start with what you earn, then what you owe.</h1><div class="lbl" style="font-size:15px">Add your pay and your bills and this page will tell you what is left to put to work each month.</div><div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">' + btn('goto', 'Add your paychecks', { k: 'income' }) + btn('goto', 'Add your bills', { k: 'budget' }) + '</div></div>';
     }
     var head = c.pool >= 0 ? 'After bills, you have ' + money(c.pool) + ' a month to put to work.' : 'Your bills are ' + money(-c.pool) + ' a month more than you bring in.';
-    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly) and ' + money(c.bills) + ' is spoken for by bills.';
+    var sub = 'You bring in ' + money(c.moneyIn) + ' (paychecks plus equity spread evenly' + (c.reimb > 0 ? ', plus ' + money(c.reimb) + ' of FSA reimbursements' : '') + ') and ' + money(c.bills) + ' is spoken for by bills.';
     var retOk = s.retPct >= M.RET_TARGET * 100;
     var checks = [
       { t: 'Retirement', ok: retOk, head: retOk ? 'On track' : 'A little under', sub: s.retPct + '% of pay saved, including employer match. Target 15%.', more: retHow(s) },
@@ -95,7 +95,7 @@
     var top = '<div class="card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">' +
       '<div><div class="lbl">Left to put to work</div><div style="font-size:28px;font-weight:700" class="' + (c.pool >= 0 ? 'good' : 'warn') + '">' + money(c.pool) + '</div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;flex:1;min-width:300px;max-width:560px">' +
-      '<div class="tile"><div class="lbl">Money in</div><div style="font-weight:600">' + money(c.moneyIn) + '</div></div>' +
+      '<div class="tile"><div class="lbl">Money in</div><div style="font-weight:600">' + money(c.moneyIn) + '</div>' + (c.reimb > 0 ? '<div class="lbl">includes ' + money(c.reimb) + ' FSA reimbursed</div>' : '') + '</div>' +
       '<div class="tile"><div class="lbl">Bills</div><div style="font-weight:600">' + money(c.bills) + '</div><div class="lbl">' + money(billsCtrl) + ' in your control</div></div>' +
       '<div class="tile"><div class="lbl">From paychecks</div><div style="font-weight:600">' + money(c.dedTotal) + '</div><div class="lbl">' + money(dedsCtrl) + ' in your control</div></div></div>' +
       btn('mark', mark ? 'Done' : 'Mark as fixed', { pressed: mark }) + '</div>' +

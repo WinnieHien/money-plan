@@ -167,8 +167,9 @@
     ppl.Both = both;
     var keep = 1 - d.eqRate / 100;
     var eqMonth = both.eqYear * keep / 12;
-    var moneyIn = both.take + eqMonth;
-    return { bills: bills, ppl: ppl, keep: keep, eqMonth: eqMonth, moneyIn: moneyIn, pool: moneyIn - bills, dedTotal: both.ded };
+    var reimb = sum(d.deds.filter(function (x) { return x.reimb || x.id === 'd5'; }), function (x) { return x.amt; });
+    var moneyIn = both.take + eqMonth + reimb;
+    return { reimb: reimb, bills: bills, ppl: ppl, keep: keep, eqMonth: eqMonth, moneyIn: moneyIn, pool: moneyIn - bills, dedTotal: both.ded };
   }
 
   function presetVals(pool, key, d) {
