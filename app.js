@@ -137,6 +137,33 @@
     return top + '<div class="cols2"><div class="card" style="padding:8px 18px 12px;margin:0">' + billHtml + '</div><div class="card" style="padding:8px 18px 12px;margin:0">' + dedHtml + '</div></div>';
   }
 
+  // One column of the paycheck math. Every line is rounded first and take-home is worked out from the rounded lines, so the column always adds up on screen.
+  function payCol(r, m) {
+    var g = Math.round(r.gross * m), pre = Math.round(r.pre * m), post = Math.round(r.post * m);
+    var fed = Math.round(r.estParts.federal * m), soc = Math.round(r.estParts.social * m), med = Math.round(r.estParts.medicare * m), st = Math.round(r.estParts.state * m);
+    var tax = fed + soc + med + st;
+    return { g: g, pre: pre, post: post, fed: fed, soc: soc, med: med, st: st, tax: tax, take: g - pre - post - tax };
+  }
+  function paycheckTable(r, f, freq) {
+    var c = payCol(r, f), m = payCol(r, 1);
+    var every = { 52: 'every week', 26: 'every two weeks', 24: 'twice a month', 12: 'monthly' }[freq] || 'per paycheck';
+    function row(label, a, b, o) {
+      o = o || {};
+      return '<div style="display:grid;grid-template-columns:1fr 84px 84px;gap:6px;align-items:baseline;padding:2px 0' + (o.top ? ';border-top:1px solid #e0dad0;margin-top:4px;padding-top:6px;font-weight:700' : '') + (o.sub ? ';font-size:12px;color:var(--muted)' : '') + '"><span>' + label + '</span><span style="text-align:right">' + a + '</span><span style="text-align:right">' + b + '</span></div>';
+    }
+    function neg(n) { return n ? '- ' + money(n) : money(0); }
+    return '<div style="margin-top:12px;padding-top:8px;border-top:1px solid #e0dad0;font-size:14px">' +
+      '<div style="display:grid;grid-template-columns:1fr 84px 84px;gap:6px;font-size:12px;font-weight:600;padding-bottom:4px"><span class="lbl">Paid ' + every + '</span><span style="text-align:right">Each paycheck</span><span style="text-align:right">Per month</span></div>' +
+      row('Gross pay', money(c.g), money(m.g)) +
+      row('Pre-tax deductions <span class="lbl">from Budget</span>', neg(c.pre), neg(m.pre)) +
+      row('After-tax deductions <span class="lbl">from Budget</span>', neg(c.post), neg(m.post)) +
+      row('Taxes <span class="lbl">estimate</span>', neg(c.tax), neg(m.tax)) +
+      row('Federal', neg(c.fed), neg(m.fed), { sub: true }) +
+      row('Social Security', neg(c.soc), neg(m.soc), { sub: true }) +
+      row('Medicare', neg(c.med), neg(m.med), { sub: true }) +
+      (m.st || c.st ? row('State', neg(c.st), neg(m.st), { sub: true }) : '') +
+      row('Estimated take-home', money(c.take), money(m.take), { top: true }) + '</div>';
+  }
   function income() {
     var c = M.calc(D), who = U.who, p = c.ppl[who];
     var people = who === 'Both' ? M.PEOPLE : [who];
@@ -145,7 +172,7 @@
 
     h += '<div class="card"><div style="font-size:15px;font-weight:600">Set up your paycheck</div><div class="lbl" style="margin-bottom:10px">Enter your gross pay. Deductions come from the Budget page. Add what your paystub actually paid out to see how close our estimate is.</div><div class="cols2">';
     people.forEach(function (k) {
-      var pp = D.pp[k], r = c.ppl[k], f = 12 / pp.freq, est = r.estTake * f, act = Number(pp.net) || 0, diff = est - act;
+      var pp = D.pp[k], r = c.ppl[k], f = 12 / pp.freq, est = payCol(r, f).take, act = Number(pp.net) || 0, diff = est - act;
       var mt = 'Add your paystub take-home to compare.', mc = 'background:#eeebe6;color:#4a453e';
       if (act > 0) {
         if (Math.abs(diff) <= 50) { mt = 'Close match: our estimate is within ' + money(Math.abs(diff)) + ' of your paystub.'; mc = 'background:#e3f4e8;color:#1f6b37'; }
@@ -156,14 +183,7 @@
         '<label for="gross-' + k + '">Gross pay per paycheck</label>' + numIn('gross-' + k, 'gross', pp.gross, { cls: 'in', k: k, step: 50 }) +
         '<label for="freq-' + k + '">Paid</label><select id="freq-' + k + '" class="in" data-a="freq" data-k="' + k + '">' + [['52', 'Every week'], ['26', 'Every two weeks'], ['24', 'Twice a month'], ['12', 'Monthly']].map(function (o) { return '<option value="' + o[0] + '"' + (String(pp.freq) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label for="match-' + k + '">Employer 401k match per year</label>' + numIn('match-' + k, 'match', pp.match, { cls: 'in', k: k, step: 100 }) + '</div>' +
-        '<div style="margin-top:12px;padding-top:8px;border-top:1px solid #e0dad0;font-size:14px;display:grid;gap:4px">' +
-        '<div class="lbl" style="font-size:12px">Each paycheck (' + ({ 52: 'every week', 26: 'every two weeks', 24: 'twice a month', 12: 'monthly' }[pp.freq] || 'per paycheck') + '). Budget shows monthly amounts, so these are ' + (pp.freq === 12 ? 'the same' : 'smaller') + '.</div>' +
-        '<div style="display:flex;justify-content:space-between"><span>Gross pay</span><span>' + money(pp.gross) + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between"><span>Pre-tax deductions <span class="lbl">' + money(r.pre) + ' a month in Budget</span></span><span>- ' + money(r.pre * f) + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between"><span>After-tax deductions <span class="lbl">' + money(r.post) + ' a month in Budget</span></span><span>- ' + money(r.post * f) + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between"><span>Taxes <span class="lbl">estimate</span></span><span>- ' + money(r.estTax * f) + '</span></div>' +
-        '<div class="lbl" style="font-size:12px;line-height:1.4">Federal ' + money(r.estParts.federal * f) + ', Social Security ' + money(r.estParts.social * f) + ', Medicare ' + money(r.estParts.medicare * f) + (r.estParts.state ? ', state ' + money(r.estParts.state * f) : '') + '</div>' +
-        '<div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #e0dad0;padding-top:4px"><span>Estimated take-home</span><span>' + money(est) + '</span></div></div>' +
+        paycheckTable(r, f, pp.freq) +
         '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;margin-top:12px"><label for="net-' + k + '">Actual take-home on your paystub</label>' + numIn('net-' + k, 'net', pp.net, { cls: 'in', k: k, ph: 'Amount' }) + '</div>' +
         '<div aria-live="polite" style="margin-top:10px;font-size:13px;font-weight:600;padding:8px 10px;border-radius:9px;' + mc + '">' + esc(mt) + '</div>' +
         '<div style="margin-top:8px;font-size:14px"><strong>' + money(r.take) + '</strong> a month goes into your plan.</div></div>';
