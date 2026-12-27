@@ -213,7 +213,7 @@
           'Andrew\'s to spend, no questions asked.'
         ][i];
         h += '<div class="card" style="padding:12px 18px;margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><label for="plan-' + i + '" style="width:150px;font-size:15px"><span class="sw" style="background:' + M.SHADES[i] + '"></span>' + m.n + '</label>' +
-          '<input id="plan-' + i + '" type="range" min="0" max="' + m.max + '" step="50" value="' + v + '" data-a="plan" data-i="' + i + '"><span style="width:76px;text-align:right;font-weight:600">' + money(v) + '</span></div><div class="lbl" style="margin-top:2px">' + esc(why) + '</div></div>';
+          '<input id="plan-' + i + '" type="range" min="0" max="' + m.max + '" step="25" value="' + v + '" data-a="plan" data-i="' + i + '"><span style="width:76px;text-align:right;font-weight:600">' + money(v) + '</span></div><div class="lbl" style="margin-top:2px">' + esc(why) + '</div></div>';
       });
     });
     h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:8px">Your limits</div><div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;max-width:520px">' +
@@ -272,8 +272,29 @@
 
   /* ---------- drawing, keeping the cursor where it was ---------- */
   var restoring = false;
+  // While a slider is being dragged, update the page in place so the slider you are holding is never replaced.
+  function patch(oldN, newN, skip) {
+    if (oldN === skip) return;
+    if (oldN.nodeType !== newN.nodeType || oldN.nodeName !== newN.nodeName) { oldN.parentNode.replaceChild(newN, oldN); return; }
+    if (oldN.nodeType === 3) { if (oldN.nodeValue !== newN.nodeValue) oldN.nodeValue = newN.nodeValue; return; }
+    if (oldN.nodeType !== 1) return;
+    var i, a;
+    for (i = oldN.attributes.length - 1; i >= 0; i--) { a = oldN.attributes[i].name; if (!newN.hasAttribute(a)) oldN.removeAttribute(a); }
+    for (i = 0; i < newN.attributes.length; i++) { a = newN.attributes[i]; if (oldN.getAttribute(a.name) !== a.value) oldN.setAttribute(a.name, a.value); }
+    if (oldN.nodeName === 'INPUT' && oldN.type !== 'checkbox' && oldN.value !== newN.value) oldN.value = newN.value;
+    if (oldN.nodeName === 'INPUT' && oldN.type === 'checkbox') oldN.checked = newN.checked;
+    if (oldN.nodeName === 'SELECT') oldN.value = newN.value;
+    var oc = oldN.childNodes, nc = newN.childNodes;
+    if (oc.length !== nc.length) { oldN.innerHTML = newN.innerHTML; return; }
+    for (i = 0; i < oc.length; i++) patch(oc[i], nc[i], skip);
+  }
   function render() {
     var ae = document.activeElement, keep = null;
+    if (ae && ae.type === 'range' && root.contains(ae)) {
+      var tmp = document.createElement('div'); tmp.innerHTML = page();
+      patch(root, tmp, ae);
+      return;
+    }
     if (ae && ae.id && root.contains(ae)) keep = { id: ae.id, val: ae.value, type: ae.type, ss: ae.selectionStart, se: ae.selectionEnd };
     var y = window.scrollY;
     root.innerHTML = page();
