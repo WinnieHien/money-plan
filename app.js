@@ -192,7 +192,7 @@
         paycheckTable(r, f, pp.freq) +
         '<div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;margin-top:12px"><label for="net-' + k + '">Actual take-home on your paystub</label>' + numIn('net-' + k, 'net', pp.net, { cls: 'in', k: k, ph: 'Amount' }) + '</div>' +
         '<div aria-live="polite" style="margin-top:10px;font-size:13px;font-weight:600;padding:8px 10px;border-radius:9px;' + mc + '">' + esc(mt) + '</div>' +
-        '<div style="margin-top:8px;font-size:14px"><strong>' + money(r.take) + '</strong> a month goes into your plan.</div></div>';
+        '<div style="margin-top:8px;font-size:14px"><strong>' + money(r.take) + '</strong> a month goes into your plan' + (act > 0 ? ', from your paystub number. Changes in Budget and the tax set-up move the estimate above, but not this, until you clear the paystub box.' : ', from the estimate above.') + '</div></div>';
     });
     h += '</div><div class="lbl" style="margin-top:10px">Taxes are an estimate: federal income tax from the ' + M.TAX_YEAR + ' brackets, plus Social Security and Medicare, plus state tax. It will not match your paystub exactly, because paystubs follow your W-4. Once you enter your paystub, the plan uses your actual take-home instead.</div>' + btn('goto', 'Edit deductions in Budget', { k: 'budget' }).replace('class="btn"', 'class="btn" style="margin-top:10px"') + '</div>';
 
