@@ -15,7 +15,7 @@
     if (d.fundSaved == null) d.fundSaved = 0;
     d.dedBasis = Object.assign({ Winnie: 'month', Andrew: 'month' }, d.dedBasis || {});
     if (d.eqRate == null) d.eqRate = 22;
-    if (!d.eqV) { if (d.eqRate === 35) d.eqRate = 22; d.eqV = 2; } // 35 was the old starting guess; 22 is what you actually set aside
+    d.eqV = 2;
     var oldTax = d.tax;
     d.tax = Object.assign(M.blankTax(), oldTax || {});
     if (oldTax && !oldTax.v) { d.tax.status = 'split'; d.tax.v = 2; }
