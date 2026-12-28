@@ -53,36 +53,50 @@
 
   /* ---------- screens ---------- */
   function whereGoes(s, c) {
-    var inc = c.moneyIn;
-    if (!(inc > 0)) return '';
-    var m = M.metaFor(D);
-    var pick = function (idx) { return idx.map(function (i) { return { n: m[i].n, amt: D.plan[i] }; }).filter(function (x) { return x.amt > 0; }); };
-    var tot = function (arr) { return M.sum(arr, function (x) { return x.amt; }); };
-    var setI = pick([2, 3, 4, 5, 6]), invI = pick([0, 1]), gap = Math.round(s.gap);
+    var B = c.ppl.Both, m = M.metaFor(D), sm = function (a) { return M.sum(a, function (x) { return x.amt; }); };
+    var returned = Math.min(B.espp, B.eqYear) / 12;
+    var eqNew = B.eqYear / 12 - returned, eqTax = (B.eqYear - B.eqNet) / 12;
+    var G = B.gross + eqNew;
+    if (!(G > 0)) return '';
+    var isFsa = function (x) { return x.reimb || x.id === 'd5'; };
+    var isEspp = function (x) { return x.id === 'd8' || x.n === 'ESPP'; };
+    var live = D.deds.filter(function (x) { return x.amt > 0; });
+    var benI = live.filter(function (x) { return x.kind !== 'saving' && !isFsa(x); }).map(function (x) { return { n: x.n, amt: x.amt }; });
+    var k401 = live.filter(function (x) { return x.kind === 'saving' && x.n === '401k'; }).map(function (x) { return { n: x.owner + ' 401k', amt: x.amt }; });
+    var otherSave = live.filter(function (x) { return x.kind === 'saving' && x.n !== '401k' && !isEspp(x); }).map(function (x) { return { n: x.n, amt: x.amt }; });
+    var plan = function (idx) { return idx.map(function (i) { return { n: m[i].n, amt: D.plan[i] }; }).filter(function (x) { return x.amt > 0; }); };
+    var retI = k401.concat(plan([0])), invI = plan([1]).concat(otherSave), setI = plan([2, 3, 4, 5, 6]);
+    var taxI = [{ n: 'Taken from paychecks', amt: B.tax }, { n: 'Set aside on equity', amt: eqTax }].filter(function (x) { return x.amt > 0; });
     var billG = [['Home', 'Rent and utilities'], ['Kids', 'Kids and daycare'], ['Everyday', 'Everyday'], ['Subscriptions and phone', 'Subscriptions and phone']].map(function (g) {
       return { n: g[1], amt: M.sum(D.bills.filter(function (b) { return b.g === g[0]; }), function (b) { return b.amt; }) };
     }).filter(function (x) { return x.amt > 0; });
+    var gap = Math.round(s.gap);
     var parts = [
-      { k: 'bills', t: 'Bills', amt: c.bills, col: '#b9b2a6', fg: '#4a453e', note: 'of your income', items: billG, head: 'Inside Bills' },
-      { k: 'set', t: 'Set aside', amt: tot(setI), col: '#7f9fe0', fg: '#1c3a73', note: 'Buffers, planned costs, spending money', items: setI, head: 'Inside Set aside' },
-      { k: 'inv', t: 'Investing', amt: tot(invI), col: '#5db37a', fg: '#1f6b37', note: 'Brokerage and IRA', items: invI, head: 'Inside Investing' },
+      { k: 'tax', t: 'Taxes', amt: sm(taxI), col: '#f0997b', fg: '#993c1d', note: 'Paychecks and equity', items: taxI, head: 'Inside Taxes' },
+      { k: 'bills', t: 'Bills', amt: c.bills, col: '#b9b2a6', fg: '#4a453e', note: 'Rent, kids, everyday', items: billG, head: 'Inside Bills', foot: c.reimb > 0 ? money(c.reimb) + ' of Kids and daycare is paid before tax through your dependent care FSA.' : '' },
+      { k: 'ben', t: 'Health and benefits', amt: sm(benI), col: '#d6d0c6', fg: '#5e5e5e', note: 'Insurance, FSA', items: benI, head: 'Inside Health and benefits' },
+      { k: 'ret', t: 'Retirement', amt: sm(retI), col: '#afa9ec', fg: '#534ab7', note: '401k and IRA', items: retI, head: 'Inside Retirement' },
+      { k: 'inv', t: 'Investing', amt: sm(invI), col: '#5db37a', fg: '#1f6b37', note: 'Brokerage and other saving', items: invI, head: 'Inside Investing' },
+      { k: 'set', t: 'Set aside', amt: sm(setI), col: '#7f9fe0', fg: '#1c3a73', note: 'Buffers, planned costs, spending money', items: setI, head: 'Inside Set aside' },
       { k: 'open', t: gap < 0 ? 'Over by' : 'Unallocated', amt: Math.abs(gap), col: gap < 0 ? '#e08b8b' : '#e3ddd2', fg: gap < 0 ? '#a32d2d' : '#6b655c', note: gap < 0 ? 'More planned than you have' : 'No job yet', items: [], head: '' }
     ];
-    var pc = function (v) { return Math.round(v / inc * 100); };
-    var raw = parts.map(function (p) { return Math.max(p.amt, 0) / inc * 100; }), fl = raw.map(Math.floor), left = Math.max(0, Math.round(raw.reduce(function (x, y) { return x + y; }, 0)) - fl.reduce(function (x, y) { return x + y; }, 0));
+    var pc = function (v) { return Math.round(v / G * 100); };
+    var raw = parts.map(function (p) { return Math.max(p.amt, 0) / G * 100; }), fl = raw.map(Math.floor), left = Math.max(0, Math.round(raw.reduce(function (x, y) { return x + y; }, 0)) - fl.reduce(function (x, y) { return x + y; }, 0));
     raw.map(function (r, i) { return [r - fl[i], i]; }).sort(function (x, y) { return y[0] - x[0]; }).slice(0, left).forEach(function (o) { fl[o[1]] += 1; });
     parts.forEach(function (p, i) { p.pct = fl[i]; });
+    var shown = parts.filter(function (p) { return p.amt > 0; });
     var sel = parts.filter(function (p) { return p.k === U.htile; })[0];
-    var h = '<div class="card"><div class="lbl">Where each month\'s ' + money(inc) + ' goes</div>' + bar(parts.map(function (p) { return { flex: p.amt, color: p.col }; })) +
-      '<div class="grid3" style="margin-top:10px">' + parts.map(function (p) {
-        return '<button type="button" class="tile tilebtn" data-a="htile" data-k="' + p.k + '" aria-expanded="' + (U.htile === p.k) + '"' + (U.htile === p.k ? ' style="outline:2px solid #2563eb"' : '') + '><span style="display:block;font-size:13px;font-weight:600;color:' + p.fg + '">' + p.t + '</span><span style="display:block;font-size:26px;font-weight:600">' + p.pct + '%</span><span class="lbl" style="display:block">' + money(p.amt) + '. ' + esc(p.note) + '</span></button>';
+    var h = '<div class="card"><div class="lbl">Where each month\'s ' + money(G) + ' of gross pay goes</div>' + bar(shown.map(function (p) { return { flex: p.amt, color: p.col }; })) +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' + shown.map(function (p) {
+        return '<button type="button" class="tile tilebtn" style="min-width:0;display:flex;flex-direction:column;justify-content:flex-start' + (U.htile === p.k ? ';outline:2px solid #2563eb' : '') + '" data-a="htile" data-k="' + p.k + '" aria-expanded="' + (U.htile === p.k) + '"><span style="display:block;font-size:13px;font-weight:600;color:' + p.fg + '">' + p.t + '</span><span style="display:block;font-size:26px;font-weight:600">' + p.pct + '%</span><span class="lbl" style="display:block">' + money(p.amt) + '. ' + esc(p.note) + '</span></button>';
       }).join('') + '</div>';
     if (sel && sel.items.length) {
       var mx = Math.max.apply(null, sel.items.map(function (x) { return x.amt; }));
       h += '<div style="margin-top:12px;padding:12px 16px;background:#faf8f4;border:1px solid #e3ddd2;border-radius:10px;font-size:14px"><div style="font-weight:600;margin-bottom:6px">' + sel.head + ': where the ' + sel.pct + '% goes</div>' +
-        sel.items.map(function (x) { return '<div style="display:flex;align-items:center;gap:10px;padding:4px 0"><span style="width:170px;flex:none">' + esc(x.n) + '</span><div style="flex:1"><div style="height:6px;border-radius:3px;background:' + sel.col + ';width:' + Math.max(2, Math.round(x.amt / mx * 100)) + '%"></div></div><span style="width:110px;flex:none;text-align:right">' + pc(x.amt) + '% · ' + money(x.amt) + '</span></div>'; }).join('') + '</div>';
+        sel.items.map(function (x) { return '<div style="display:flex;align-items:center;gap:10px;padding:4px 0"><span style="width:170px;flex:none">' + esc(x.n) + '</span><div style="flex:1"><div style="height:6px;border-radius:3px;background:' + sel.col + ';width:' + Math.max(2, Math.round(x.amt / mx * 100)) + '%"></div></div><span style="width:110px;flex:none;text-align:right">' + pc(x.amt) + '% \u00b7 ' + money(x.amt) + '</span></div>'; }).join('') +
+        (sel.foot ? '<div class="lbl" style="margin-top:6px">' + esc(sel.foot) + '</div>' : '') + '</div>';
     }
-    return h + '</div>';
+    return h + '<div class="lbl" style="margin-top:10px">Gross is paychecks plus equity. ESPP money that comes back as equity and FSA reimbursements are counted once.</div></div>';
   }
 
   function home() {
