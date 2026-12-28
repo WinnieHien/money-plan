@@ -86,7 +86,8 @@
     parts.forEach(function (p, i) { p.pct = fl[i]; });
     var shown = parts.filter(function (p) { return p.amt > 0; });
     var sel = parts.filter(function (p) { return p.k === U.htile; })[0];
-    var h = '<div class="card"><div class="lbl">Where each month\'s ' + money(G) + ' of gross pay goes</div>' + bar(shown.map(function (p) { return { flex: p.amt, color: p.col }; })) +
+    var gr = function (l, v, tot) { return '<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:14px;' + (tot ? 'border-top:1px solid #e3ddd2;margin-top:4px;padding-top:6px;font-weight:600' : 'color:var(--muted)') + '"><span>' + l + '</span><span>' + money(v) + '</span></div>'; };
+    var h = '<div class="card"><div class="lbl">Where each month\'s ' + money(G) + ' of gross pay goes</div><div style="margin:6px 0 10px">' + gr('Paychecks, both of you', B.gross) + gr('Equity, spread evenly' + (returned > 0 ? ' (after ' + money(returned) + ' of ESPP that comes back)' : ''), eqNew) + gr('Gross pay', G, true) + '</div>' + bar(shown.map(function (p) { return { flex: p.amt, color: p.col }; })) +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' + shown.map(function (p) {
         return '<button type="button" class="tile tilebtn" style="min-width:0;display:flex;flex-direction:column;justify-content:flex-start' + (U.htile === p.k ? ';outline:2px solid #2563eb' : '') + '" data-a="htile" data-k="' + p.k + '" aria-expanded="' + (U.htile === p.k) + '"><span style="display:block;font-size:13px;font-weight:600;color:' + p.fg + '">' + p.t + '</span><span style="display:block;font-size:26px;font-weight:600">' + p.pct + '%</span><span class="lbl" style="display:block">' + money(p.amt) + '. ' + esc(p.note) + '</span></button>';
       }).join('') + '</div>';
