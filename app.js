@@ -428,7 +428,11 @@
 
   function scenarios() {
     var active = SC.find(function (x) { return x.id === U.activeId; });
-    var h = '<div class="card"><div style="font-size:15px;font-weight:600">Save these numbers as a scenario</div><div class="lbl" style="margin:2px 0 10px">Try a change, like a raise, a new daycare cost or a different savings split. Save it, then compare it with other scenarios. Saved only in this browser.</div>' +
+    var notes = active
+      ? '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><label for="scnote" style="font-size:15px;font-weight:600">Notes for ' + esc(active.label) + '</label><span id="notestat" class="lbl" aria-live="polite">' + (active.note ? 'Saved in this browser' : '') + '</span></div>' +
+        '<textarea id="scnote" data-a="scnote" rows="4" placeholder="Why you tried this, what you assumed, what to check next." style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;font:inherit;font-size:14px;border:1px solid #e3ddd2;border-radius:8px;resize:vertical">' + esc(active.note || '') + '</textarea></div>'
+      : '<div class="card"><div style="font-size:15px;font-weight:600">Notes</div><div class="lbl" style="margin-top:2px">Open or save a scenario below to keep notes with it.</div></div>';
+    var h = notes + '<div class="card"><div style="font-size:15px;font-weight:600">Save these numbers as a scenario</div><div class="lbl" style="margin:2px 0 10px">Try a change, like a raise, a new daycare cost or a different savings split. Save it, then compare it with other scenarios. Saved only in this browser.</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px"><input id="label" type="text" class="in" data-a="label" aria-label="Scenario name" placeholder="Name, e.g. After raise" value="' + esc(U.label) + '" style="flex:1;min-width:200px;text-align:left">' + btn('savescen', 'Save current numbers') + '</div>' +
       '<div aria-live="polite" class="lbl" style="margin-top:8px;color:var(--ink)">' + esc(U.msg) + '</div></div>';
     h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:4px">Saved scenarios</div>' + (SC.length ? '' : '<div class="lbl">Nothing saved yet. Change some numbers on any tab, then save them here.</div>');
@@ -575,6 +579,12 @@
     ira: function (k, el) { D.iraYearly = num(el.value); D.plan[0] = Math.min(D.plan[0], M.metaFor(D)[0].max); changed(); },
     fund: function (k, el) { D.fundSaved = num(el.value); changed(); },
     label: function (k, el) { U.label = el.value; },
+    scnote: function (k, el) {
+      var x = SC.find(function (y) { return y.id === U.activeId; });
+      if (!x) return;
+      x.note = el.value; saveScen();
+      var st = document.getElementById('notestat'); if (st) st.textContent = el.value ? 'Saved in this browser' : '';
+    },
     // ticks, menus, files
     billfixed: function (k, el) { D.bills.forEach(function (b) { if (b.id === k) b.fixed = el.checked; }); changed(); },
     dedfixed: function (k, el) { D.deds.forEach(function (d) { if (d.id === k) d.fixed = el.checked; }); changed(); },
