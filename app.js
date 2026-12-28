@@ -116,6 +116,8 @@
       D.plan[1] > 0 ? { t: 'Investing', ok: true, head: money(D.plan[1]) + ' a month', sub: 'Brokerage only. Your IRA counts toward Retirement.' } : { t: 'Investing', ok: false, head: 'Nothing yet', sub: 'Add Brokerage in Plan. Your IRA counts toward Retirement.' },
       D.plan[2] > 0 || D.fundSaved > 0 ? { t: 'Savings', ok: true, head: money(D.plan[2]) + ' a month', sub: 'Core savings. ' + money(D.fundSaved) + ' saved so far.' } : { t: 'Savings', ok: false, head: 'Nothing yet', sub: 'Add Core savings in Plan.' }
     ];
+    var tsv = savTotal(s);
+    if (tsv) checks.push(tsv);
     var segs = M.CATS.map(function (k, i) { return { flex: s.cat[i], color: k.c }; });
     if (s.gap > 0) segs.push({ flex: s.gap, color: '#d6d0c6' });
     var note = s.gap === 0 ? ['Every dollar has a job', 'good'] : s.gap > 0 ? [money(s.gap) + ' has no job yet', ''] : [money(-s.gap) + ' more than you have', 'warn'];
@@ -127,6 +129,20 @@
       '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:10px">Your plan for the ' + money(c.pool) + '</div>' + bar(segs) +
       '<div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px">' + M.CATS.map(function (k, i) { return '<span><span class="sw" style="background:' + k.c + '"></span>' + k.n + ' ' + money(s.cat[i]) + ' (' + pct(s.cat[i], c.pool) + ')</span>'; }).join('') + '</div>' +
       '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px"><div style="font-size:14px;font-weight:600" class="' + note[1] + '">' + esc(note[0]) + '</div>' + btn('goto', 'Adjust the plan', { k: 'plan' }) + '</div></div>';
+  }
+
+  // Retirement + Investing (Brokerage) + Savings (Core savings), each as a share of monthly gross pay (both, before equity).
+  function savTotal(s) {
+    var g = s.retParts.gross;
+    if (!(g > 0)) return null;
+    var parts = [['Retirement (401k, match, IRA)', s.retParts.total], ['Investing (Brokerage)', D.plan[1]], ['Savings (Core savings)', D.plan[2]]];
+    var tot = parts.reduce(function (a, x) { return a + x[1]; }, 0);
+    var p1 = function (v) { return (v / g * 100).toFixed(1); };
+    var more = '<details style="margin-top:8px;font-size:13px"><summary style="cursor:pointer;font-weight:600">How we got this</summary><div style="margin-top:6px;display:grid;gap:3px">' +
+      parts.map(function (x) { return '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(x[0]) + '</span><span>' + money(x[1]) + ' <span style="color:var(--muted)">(' + p1(x[1]) + '%)</span></span></div>'; }).join('') +
+      '<div style="display:flex;justify-content:space-between;border-top:1px solid #e3ddd2;padding-top:3px;font-weight:600"><span>Total saved</span><span>' + money(tot) + '</span></div>' +
+      '<div class="lbl">Each line is a monthly amount, shown as a share of ' + money(g) + ' of gross pay (both of you, before equity).</div></div></details>';
+    return { t: 'Total savings', ok: true, head: Math.round(tot / g * 100) + '% of pay', sub: money(tot) + ' a month across retirement, investing and savings.', more: more };
   }
 
   function retHow(s) {
