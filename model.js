@@ -9,7 +9,7 @@
   var SHADES = ['#2563eb', '#7da6f2', '#6d4fd6', '#a99bea', '#d9560f', '#ee9a6c', '#f4c4a8'];
   // IRA is the first bucket. Its max comes from the yearly limit the person sets (see metaFor).
   var META = [
-    { n: 'IRA', cat: 0, max: 1250 }, { n: 'Brokerage', cat: 0, max: 6000 },
+    { n: 'IRA', cat: 0, max: 625 }, { n: 'Brokerage', cat: 0, max: 6000 },
     { n: 'Core savings', cat: 1, max: 4000 }, { n: 'Save for taxes', cat: 1, max: 3000 },
     { n: 'Special occasions', cat: 2, max: 2000 }, { n: 'Winnie spending', cat: 2, max: 1500 }, { n: 'Andrew spending', cat: 2, max: 1500 }
   ];
@@ -122,7 +122,7 @@
   // Everything the person types. All zeros: the structure of the sheet with none of the numbers.
   function blankData() {
     return { bills: blankBills(), deds: blankDeds(), pp: { Winnie: blankPerson(), Andrew: blankPerson() },
-      eqRate: 22, eqV: 2, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 15000, fundSaved: 0, tax: blankTax(), dedBasis: { Winnie: 'month', Andrew: 'month' }, sample: false };
+      eqRate: 22, eqV: 2, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 7500, fundSaved: 0, tax: blankTax(), dedBasis: { Winnie: 'month', Andrew: 'month' }, sample: false };
   }
 
   // Made-up numbers so a first visit shows how the app works.
