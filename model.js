@@ -76,9 +76,18 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function sum(arr, f) { return arr.reduce(function (s, x) { return s + (f ? f(x) : x); }, 0); }
 
+  // Each person has their own IRA limit (2026: $7,500 under 50). Married couples can both contribute, even when only one earns.
+  // So the household limit is the per-person limit times the number of people it covers. A number you type wins.
+  var IRA_EACH = 7500;
+  function iraPeople(d) {
+    if (d.tax && d.tax.status !== 'single') return PEOPLE.length;
+    return Math.max(1, PEOPLE.filter(function (k) { return calc(d).ppl[k].gross > 0; }).length);
+  }
+  function iraLimit(d) { return d.iraYearly == null ? IRA_EACH * iraPeople(d) : (d.iraYearly || 0); }
+
   function metaFor(d) {
     var m = META.map(function (x) { return { n: x.n, cat: x.cat, max: x.max }; });
-    m[0].max = Math.max(0, Math.round((d.iraYearly || 0) / 12));
+    m[0].max = Math.max(0, Math.round(iraLimit(d) / 12));
     return m;
   }
 
@@ -122,7 +131,7 @@
   // Everything the person types. All zeros: the structure of the sheet with none of the numbers.
   function blankData() {
     return { bills: blankBills(), deds: blankDeds(), pp: { Winnie: blankPerson(), Andrew: blankPerson() },
-      eqRate: 22, eqV: 2, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: 7500, fundSaved: 0, tax: blankTax(), dedBasis: { Winnie: 'month', Andrew: 'month' }, sample: false };
+      eqRate: 22, eqV: 2, plan: [0, 0, 0, 0, 0, 0, 0], iraYearly: null, fundSaved: 0, tax: blankTax(), dedBasis: { Winnie: 'month', Andrew: 'month' }, sample: false };
   }
 
   // Made-up numbers so a first visit shows how the app works.
@@ -208,7 +217,7 @@
   }
 
   root.Model = { PEOPLE: PEOPLE, MONTHS: MONTHS, MONTH_NAMES: MONTH_NAMES, CATS: CATS, SHADES: SHADES, META: META, PRESETS: PRESETS, RET_TARGET: RET_TARGET,
-    blankTax: blankTax, MA: MA, estimateTaxes: estimateTaxes, TAX_YEAR: TAX_YEAR, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor,
+    blankTax: blankTax, MA: MA, estimateTaxes: estimateTaxes, TAX_YEAR: TAX_YEAR, money: money, pct: pct, clamp: clamp, clone: clone, sum: sum, metaFor: metaFor, iraLimit: iraLimit, iraPeople: iraPeople, IRA_EACH: IRA_EACH,
     blankData: blankData, migrateBills: migrateBills, sampleData: sampleData, calc: calc, presetVals: presetVals, summary: summary, metrics: metrics };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Model;
 })(typeof window !== 'undefined' ? window : globalThis);

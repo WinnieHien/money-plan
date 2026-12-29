@@ -11,7 +11,7 @@
   function normalize(d) {
     var b = M.blankData();
     d.bills = M.migrateBills(d.bills);
-    if (d.iraYearly == null) d.iraYearly = b.iraYearly;
+    
     if (d.fundSaved == null) d.fundSaved = 0;
     d.dedBasis = Object.assign({ Winnie: 'month', Andrew: 'month' }, d.dedBasis || {});
     if (d.eqRate == null) d.eqRate = 22;
@@ -421,8 +421,8 @@
       });
     });
     h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:8px">Your limits</div><div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;max-width:520px">' +
-      '<label for="ira">IRA limit for both of you, per year</label>' + numIn('ira', 'ira', D.iraYearly, { cls: 'in', step: 500 }) +
-      '<label for="fund">Emergency fund saved so far</label>' + numIn('fund', 'fund', D.fundSaved, { cls: 'in', step: 500 }) + '</div><div class="lbl" style="margin-top:8px">Check the current year\'s IRA limit and enter it here. The emergency fund target is six months of your bills.</div></div>';
+      '<label for="ira">IRA limit for both of you, per year</label>' + numIn('ira', 'ira', M.iraLimit(D), { cls: 'in', step: 500 }) +
+      '<label for="fund">Emergency fund saved so far</label>' + numIn('fund', 'fund', D.fundSaved, { cls: 'in', step: 500 }) + '</div><div class="lbl" style="margin-top:8px">' + (D.iraYearly == null ? 'Set to ' + money(M.IRA_EACH) + ' each for ' + M.iraPeople(D) + ' ' + (M.iraPeople(D) === 1 ? 'person' : 'people') + (D.tax.status !== 'single' ? ' (married, so you can both contribute)' : '') + '. Type a number to change it. ' : '') + 'Check the current year\'s IRA limit and enter it here. The emergency fund target is six months of your bills.</div></div>';
     return h;
   }
 
