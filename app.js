@@ -444,7 +444,7 @@
     });
     h += '</div>';
     var cols = [{ head: 'Current numbers', sub: 'as on screen now', m: M.metrics(D), cur: true }].concat(SC.filter(function (x) { return U.cmp[x.id]; }).map(function (x) { return { head: x.label, sub: when(x.ts), m: M.metrics(fullOf(x.snap)), cur: false }; }));
-    var rows = [['Money in', 'moneyIn', 'money'], ['Bills', 'bills', 'money'], ['Left to put to work', 'pool', 'money'], ['Investments', 'inv', 'money'], ['Savings', 'sav', 'money'], ['Expenses', 'exp', 'money'], ['No job yet', 'gap', 'money'], ['Retirement saving, share of pay', 'ret', 'pct'], ['Emergency fund full in', 'months', 'text']];
+    var rows = [['Money in', 'moneyIn', 'money'], ['Bills', 'bills', 'money'], ['Left to put to work', 'pool', 'money'], ['Retirement (401k, match, IRA)', 'retAmt', 'money'], ['Investing (Brokerage)', 'inv', 'money'], ['Savings', 'sav', 'money'], ['Expenses', 'exp', 'money'], ['No job yet', 'gap', 'money'], ['Retirement saving, share of pay', 'ret', 'pct'], ['Emergency fund full in', 'months', 'text']];
     var cells = '<div></div>' + cols.map(function (cl) { return '<div style="font-weight:700;background:var(--tile)">' + esc(cl.head) + '<div class="lbl" style="font-weight:400;font-size:12px">' + esc(cl.sub) + '</div></div>'; }).join('');
     rows.forEach(function (r) {
       cells += '<div style="font-weight:600">' + r[0] + '</div>';
