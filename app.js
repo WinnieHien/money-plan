@@ -408,7 +408,7 @@
         if (m.cat !== ci) return;
         var v = D.plan[i];
         var why = [
-          v >= m.max && m.max > 0 ? 'At your yearly limit, so extra goes elsewhere.' : 'Retirement savings with tax benefits. About ' + money(v * 12) + ' a year.',
+          m.max === 0 ? 'Enter your yearly IRA limit at the bottom of this page to use this slider.' : v >= m.max ? 'At your yearly limit, so extra goes elsewhere.' : 'Retirement savings with tax benefits. About ' + money(v * 12) + ' a year.',
           'Flexible investing, no limit. About ' + money(v * 12) + ' a year.',
           'Everyday savings for a cushion and short-term goals. About ' + money(v * 12) + ' a year. ' + (s.bufGap <= 0 ? 'Your 6-month emergency fund is already full.' : (v ? 'It also fills your 6-month emergency fund in about ' + Math.ceil(s.bufGap / v) + ' months.' : 'Add some to start filling your 6-month emergency fund.')),
           'Set aside so April holds no surprise. ' + money(v * 12) + ' a year.',
@@ -417,7 +417,7 @@
           'Andrew\'s to spend, no questions asked.'
         ][i];
         h += '<div class="card" style="padding:12px 18px;margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><label for="plan-' + i + '" style="width:150px;font-size:15px"><span class="sw" style="background:' + M.SHADES[i] + '"></span>' + m.n + '</label>' +
-          '<input id="plan-' + i + '" type="range" min="0" max="' + m.max + '" step="25" value="' + v + '" data-a="plan" data-i="' + i + '"><span style="width:76px;text-align:right;font-weight:600">' + money(v) + '</span></div><div class="lbl" style="margin-top:2px">' + esc(why) + '</div></div>';
+          '<input id="plan-' + i + '" type="range" min="0" max="' + (i === 0 ? Math.max(m.max, v) : m.max) + '" step="25" value="' + v + '" data-a="plan" data-i="' + i + '"><span style="width:76px;text-align:right;font-weight:600">' + money(v) + '</span></div><div class="lbl" style="margin-top:2px">' + esc(why) + '</div></div>';
       });
     });
     h += '<div class="card"><div style="font-size:15px;font-weight:600;margin-bottom:8px">Your limits</div><div style="display:grid;grid-template-columns:1fr 130px;gap:8px 10px;align-items:center;font-size:14px;max-width:520px">' +
@@ -532,7 +532,7 @@
     addbill: function (k) { nid += 1; U.editing = 'x' + Date.now().toString(36) + nid; D.bills.push({ id: U.editing, g: k, n: '', amt: 0, fixed: false, custom: true }); changed(); focusName(U.editing); },
     rmbill: function (k) { D.bills = D.bills.filter(function (x) { return x.id !== k; }); changed(); },
     rmded: function (k) { D.deds = D.deds.filter(function (x) { return x.id !== k; }); changed(); },
-    preset: function (k) { D.plan = M.presetVals(M.calc(D).pool, k, D); changed(); },
+    preset: function (k) { D.plan = M.presetVals(M.calc(D).pool, k, D); D.iraKeep = D.plan[0]; changed(); },
     fillbrok: function () { var s = M.summary(D); D.plan[1] = Math.min(M.metaFor(D)[1].max, D.plan[1] + Math.max(0, s.gap)); changed(); },
     hidesample: function () { D.sample = false; changed(); },
     clearall: function () { if (!window.confirm('Clear every number and start with a blank plan? Your saved scenarios are kept.')) return; D = M.blankData(); U.activeId = null; changed(); },
@@ -575,8 +575,8 @@
     match: function (k, el) { D.pp[k].match = num(el.value); changed(); },
     eq: function (k, el) { D.pp[k].eq[Number(el.dataset.i)] = num(el.value); changed(); },
     eqrate: function (k, el) { D.eqRate = clamp(Number(el.value) || 22, 20, 50); changed(); },
-    plan: function (k, el) { var i = Number(el.dataset.i); D.plan[i] = Math.min(M.metaFor(D)[i].max, num(el.value)); changed(); },
-    ira: function (k, el) { D.iraYearly = num(el.value); D.plan[0] = Math.min(D.plan[0], M.metaFor(D)[0].max); changed(); },
+    plan: function (k, el) { var i = Number(el.dataset.i); D.plan[i] = Math.min(M.metaFor(D)[i].max, num(el.value)); if (i === 0) D.iraKeep = D.plan[0]; changed(); },
+    ira: function (k, el) { if (D.iraKeep == null) D.iraKeep = D.plan[0]; D.iraYearly = num(el.value); D.plan[0] = Math.min(D.iraKeep, M.metaFor(D)[0].max); changed(); },
     fund: function (k, el) { D.fundSaved = num(el.value); changed(); },
     label: function (k, el) { U.label = el.value; },
     scnote: function (k, el) {
