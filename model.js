@@ -199,8 +199,10 @@
     PEOPLE.forEach(function (o) { k401[o] = sum(d.deds.filter(function (x) { return x.n === '401k' && x.owner === o; }), function (x) { return x.amt; }); });
     var match = c.ppl.Both.match / 12, ira = d.plan[0];
     var retire = k401.Winnie + k401.Andrew + match + ira;
-    var gross = c.ppl.Both.gross;
-    var retParts = { k401: k401, match: match, ira: ira, total: retire, gross: gross, grossBy: { Winnie: c.ppl.Winnie.gross, Andrew: c.ppl.Andrew.gross } };
+    // Gross pay = both paychecks plus equity spread over the year (ESPP money that comes back as equity is counted once).
+    var Bp = c.ppl.Both, eqNew = Bp.eqYear / 12 - Math.min(Bp.espp, Bp.eqYear) / 12;
+    var gross = Bp.gross + eqNew;
+    var retParts = { k401: k401, match: match, ira: ira, total: retire, gross: gross, eqNew: eqNew, grossBy: { Winnie: c.ppl.Winnie.gross, Andrew: c.ppl.Andrew.gross } };
     var retPct = gross > 0 ? Math.round(retire / gross * 100) : 0;
     var bufGap = 6 * c.bills - d.fundSaved;
     var buffer = d.plan[2];

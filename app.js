@@ -131,7 +131,7 @@
       '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px"><div style="font-size:14px;font-weight:600" class="' + note[1] + '">' + esc(note[0]) + '</div>' + btn('goto', 'Adjust the plan', { k: 'plan' }) + '</div></div>';
   }
 
-  // Retirement + Investing (Brokerage) + Savings (Core savings), each as a share of monthly gross pay (both, before equity).
+  // Retirement + Investing (Brokerage) + Savings (Core savings), each as a share of monthly gross pay (both paychecks plus equity).
   function savTotal(s) {
     var g = s.retParts.gross;
     if (!(g > 0)) return null;
@@ -141,7 +141,7 @@
     var more = '<details style="margin-top:8px;font-size:13px"><summary style="cursor:pointer;font-weight:600">How we got this</summary><div style="margin-top:6px;display:grid;gap:3px">' +
       parts.map(function (x) { return '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(x[0]) + '</span><span>' + money(x[1]) + ' <span style="color:var(--muted)">(' + p1(x[1]) + '%)</span></span></div>'; }).join('') +
       '<div style="display:flex;justify-content:space-between;border-top:1px solid #e3ddd2;padding-top:3px;font-weight:600"><span>Total saved</span><span>' + money(tot) + '</span></div>' +
-      '<div class="lbl">Each line is a monthly amount, shown as a share of ' + money(g) + ' of gross pay (both of you, before equity).</div></div></details>';
+      '<div class="lbl">Each line is a monthly amount, shown as a share of ' + money(g) + ' of gross pay (both paychecks plus equity).</div></div></details>';
     return { t: 'Total savings', ok: true, head: Math.round(tot / g * 100) + '% of pay', sub: money(tot) + ' a month across retirement, investing and savings.', more: more };
   }
 
@@ -151,8 +151,8 @@
     return '<details style="margin-top:8px;font-size:13px"><summary style="cursor:pointer;font-weight:600">How we got this</summary><div style="margin-top:6px;display:grid;gap:3px">' +
       row('Winnie 401k from paycheck', r.k401.Winnie) + row('Andrew 401k from paycheck', r.k401.Andrew) + row('Employer match (yearly total \u00f7 12)', r.match) + row('IRA from your Plan', r.ira) +
       '<div style="display:flex;justify-content:space-between;border-top:1px solid #e3ddd2;padding-top:3px;font-weight:600"><span>Saved for retirement</span><span>' + money(r.total) + '</span></div>' +
-      '<div style="display:flex;justify-content:space-between"><span>Gross pay (both, before equity)</span><span>' + money(g) + '</span></div>' +
-      '<div class="lbl">Each line is a monthly amount. ' + money(r.total) + ' \u00f7 ' + money(g) + ' = ' + s.retPct + '%. Equity is left out of pay, and the 401k you type must be named \u201c401k\u201d to count.</div></div></details>';
+      '<div style="display:flex;justify-content:space-between"><span>Gross pay (paychecks + equity)</span><span>' + money(g) + '</span></div>' +
+      '<div class="lbl">Each line is a monthly amount. ' + money(r.total) + ' \u00f7 ' + money(g) + ' = ' + s.retPct + '%. Equity is spread evenly across the year and counted as pay, and the 401k you type must be named \u201c401k\u201d to count.</div></div></details>';
   }
 
   function savParts(s) {
