@@ -214,7 +214,7 @@
   // One column of the scenario comparison.
   function metrics(d) {
     var s = summary(d), c = s.calc;
-    return { moneyIn: c.moneyIn, bills: c.bills, pool: c.pool, retAmt: s.retParts.total, inv: d.plan[1], sav: s.cat[1], exp: s.cat[2], gap: Math.max(0, s.gap), ret: s.retPct,
+    return { moneyIn: c.moneyIn, bills: c.bills, pool: c.pool, retAmt: s.retParts.total, retYr: s.retParts.total * 12, inv: d.plan[1], invYr: d.plan[1] * 12, sav: s.cat[1], exp: s.cat[2], gap: Math.max(0, s.gap), ret: s.retPct,
       months: s.bufGap <= 0 ? 'Fully funded' : (s.buffer > 0 ? s.monthsToFull + ' months' : 'Never at this pace') };
   }
 
